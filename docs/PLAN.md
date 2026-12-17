@@ -1,0 +1,395 @@
+# Ohara Archive — Implementation Plan
+
+> Living document. Updated after every completed milestone.
+> Last updated: 2026-12-17 · Status: Pre-implementation · Gate 0 fully complete
+
+---
+
+## Legend
+
+| Symbol | Meaning |
+|---|---|
+| ✅ | Complete |
+| 🔄 | In progress |
+| ⏳ | Planned — not started |
+| 🚫 | Blocked |
+| 💡 | Decision recorded |
+
+---
+
+## Current Status
+
+**Phase:** 0 — Documentation & Planning
+**Active gate:** Gate 0 → Gate 1 (project scaffold)
+**Blocking issues:** None
+**Next action:** Initialize monorepo, install base dependencies, run Hello World API
+
+---
+
+## Gates (High-level milestones)
+
+| Gate | Name | Done when | Status |
+|---|---|---|---|
+| **0** | Docs & Planning | README + PRODUCT + ARCHITECTURE + KPIs + PLAN + WORKFLOW written | ✅ |
+| **1** | Repo Scaffold | Monorepo running locally, Next.js + FastAPI both reachable | ⏳ |
+| **2** | Core Archive | PDF/URL/YT ingest → embed → ChromaDB → grounded Q&A with citations | ⏳ |
+| **3** | Scholar's Toolkit | Briefing + Scroll + Poneglyph links + Expedition Report export | ⏳ |
+| **4** | Scholars Debate | Dialogue script → TTS → stitched .mp3 → in-browser player | ⏳ |
+| **5** | Knowledge Web | Concept graph (react-flow) + Robin Mode (autonomous research) | ⏳ |
+| **6** | Multi-user & Islands | Clerk auth + island sharing + S3 + Qdrant migration | ⏳ |
+
+---
+
+## Phase 0 — Documentation & Planning ✅
+
+**Goal:** Write all foundational docs before writing a line of code.
+
+| Task | Status | Notes |
+|---|---|---|
+| Write `README.md` | ✅ | Project overview, features, stack, roadmap |
+| Write `docs/PRODUCT.md` | ✅ | Vision, personas, feature specs, user stories |
+| Write `docs/ARCHITECTURE.md` | ✅ | System diagram, components, models, scaling plan |
+| Write `docs/KPIs.md` | ✅ | Retrieval, latency, audio, engagement, cost targets |
+| Write `docs/PLAN.md` | ✅ | This file |
+| Write `docs/WORKFLOW.md` | ✅ | Complete system workflow — 8 flows, volume adaptation, error handling, data lineage |
+| Decide stack | ✅ | Next.js 15 + FastAPI + ChromaDB + OpenAI + Celery + Redis |
+| Decide model choices | ✅ | text-embedding-3-small + bge-reranker-v2-m3 + gpt-4o-mini + tts-1 |
+| Decide scaling path | ✅ | ChromaDB (local) → Qdrant (prod); local Ollama toggle |
+
+**Completed:** 2026-12-17
+
+---
+
+## Phase 1 — Repo Scaffold ⏳
+
+**Goal:** Monorepo initialized. `GET /health` on FastAPI returns 200. Next.js home page loads. Both talk to each other.
+
+**Estimated effort:** 1 day
+
+### 1.1 Monorepo structure
+
+| Task | Status | Notes |
+|---|---|---|
+| Init git repo | ⏳ | `git init` in `Ohara Archive/` |
+| Create `apps/api/` (FastAPI) | ⏳ | `pyproject.toml`, `src/ohara/`, `.venv` |
+| Create `apps/web/` (Next.js) | ⏳ | `npx create-next-app@latest` |
+| Create `packages/core/` | ⏳ | Shared Python: chunking, embedding, retrieval |
+| Create `packages/ingest/` | ⏳ | Source adapters |
+| Create `packages/tts/` | ⏳ | Scholars Debate audio pipeline |
+| Add root `Makefile` | ⏳ | `make dev`, `make test`, `make lint`, `make format` |
+| Add `docker-compose.yml` | ⏳ | FastAPI + Next.js + Redis + ChromaDB |
+| Add `.env.example` | ⏳ | `OPENAI_API_KEY`, `OHARA_MODE`, `REDIS_URL` etc. |
+
+### 1.2 FastAPI skeleton
+
+| Task | Status | Notes |
+|---|---|---|
+| `GET /health` endpoint | ⏳ | Returns `{status: ok, version: 0.1.0}` |
+| CORS middleware | ⏳ | Allow Next.js dev origin |
+| Pydantic settings (`.env`) | ⏳ | `pydantic-settings` |
+| Logging setup | ⏳ | Structured JSON logs |
+| Error handler (global) | ⏳ | Returns `{error, detail}` JSON |
+| Celery app init | ⏳ | Connects to Redis |
+
+### 1.3 Next.js skeleton
+
+| Task | Status | Notes |
+|---|---|---|
+| Tailwind CSS configured | ⏳ | |
+| shadcn/ui initialized | ⏳ | `npx shadcn-ui@latest init` |
+| `GET /api/health` proxy → FastAPI | ⏳ | Confirms frontend ↔ backend link |
+| Home page (placeholder) | ⏳ | Ohara Archive title + "Rebuild the library" tagline |
+| Island sidebar layout | ⏳ | Left nav + main content area |
+| Theme: dark parchment + teal accent | ⏳ | CSS variables: `--background`, `--accent` |
+
+**Gate 1 done when:** `make dev` spins up everything; browser shows home page; `/health` returns 200.
+
+---
+
+## Phase 2 — Core Archive ⏳
+
+**Goal:** Upload a PDF, ask a question, get a cited answer.
+
+**Estimated effort:** 1 week
+
+### 2.1 Ingest pipeline
+
+| Task | Status | Notes |
+|---|---|---|
+| `packages/ingest/pdf.py` — PyMuPDF adapter | ⏳ | Returns `[{text, page, source_id}]` |
+| `packages/ingest/url.py` — Trafilatura adapter | ⏳ | Returns `[{text, url, source_id}]` |
+| `packages/ingest/youtube.py` — transcript adapter | ⏳ | `youtube-transcript-api`, timestamped chunks |
+| `packages/ingest/paste.py` — plain text adapter | ⏳ | Direct split |
+| `packages/core/chunker.py` — hierarchical chunker | ⏳ | 512 tokens, 64 overlap, section-aware |
+| `packages/core/embedder.py` — embedding wrapper | ⏳ | OpenAI + Ollama toggle, batch 100 |
+| `packages/core/vectorstore.py` — ChromaDB wrapper | ⏳ | Per-island collection, upsert, delete |
+| Celery task: `ingest_source` | ⏳ | Async: parse → chunk → embed → store |
+| `POST /islands/{id}/sources` API | ⏳ | Accepts file / URL / paste, enqueues task |
+| `GET /islands/{id}/sources/{source_id}/status` | ⏳ | Returns ingest job status |
+
+### 2.2 Retrieval engine
+
+| Task | Status | Notes |
+|---|---|---|
+| `packages/core/retriever.py` — ANN search | ⏳ | ChromaDB query, top-20, cosine |
+| `packages/core/reranker.py` — cross-encoder | ⏳ | bge-reranker-v2-m3, top-5 |
+| `packages/core/context_builder.py` | ⏳ | Formats chunks for LLM prompt |
+| Grounding prompt | ⏳ | Strict: answer only from context; say "not found" if absent |
+| Citation resolver | ⏳ | Maps `[1]` → `{source_id, page, char_offset}` |
+
+### 2.3 Q&A API
+
+| Task | Status | Notes |
+|---|---|---|
+| `POST /islands/{id}/query` | ⏳ | Returns `{answer, citations[]}`, streaming |
+| Streaming SSE response | ⏳ | First token < 1.5s |
+| Void detection | ⏳ | Returns "not in archive" message with 0 citations |
+| Conversation history (in-memory) | ⏳ | Last 5 turns passed as context |
+| `GET /islands/{id}/conversations` | ⏳ | List past sessions |
+
+### 2.4 Frontend — Upload + Chat
+
+| Task | Status | Notes |
+|---|---|---|
+| Source upload panel | ⏳ | Drag-drop PDF, URL input, paste area |
+| Upload progress indicator | ⏳ | Polling `/status` every 2s |
+| Chat interface | ⏳ | Message list + input + streaming response |
+| Citation chips | ⏳ | Inline `[source, p.4]` chips in answer |
+| Source viewer panel | ⏳ | Opens PDF/text at cited passage (Poneglyph link) |
+| Island sidebar | ⏳ | List islands, switch, create new |
+
+### 2.5 Tests
+
+| Task | Status | Notes |
+|---|---|---|
+| `tests/test_chunker.py` | ⏳ | Chunk size, overlap, non-empty |
+| `tests/test_embedder.py` | ⏳ | Mocked OpenAI, correct shape |
+| `tests/test_retriever.py` | ⏳ | Returns top-k, correct metadata |
+| `tests/test_reranker.py` | ⏳ | Reorders correctly |
+| `tests/test_ingest_pdf.py` | ⏳ | Sample PDF → chunks |
+| `tests/test_query_api.py` | ⏳ | End-to-end: ingest → query → cited answer |
+| Retrieval golden eval (manual) | ⏳ | 20 Q&A pairs, Precision@5 ≥ 0.80 |
+
+**Gate 2 done when:** Upload a 10-page PDF → ask 5 questions → get cited answers with Precision@5 ≥ 0.80, p95 latency ≤ 3s.
+
+---
+
+## Phase 3 — Scholar's Toolkit ⏳
+
+**Goal:** Auto-generate briefings, study tools, and export.
+
+**Estimated effort:** 1 week
+
+### 3.1 Scholar's Briefing
+
+| Task | Status | Notes |
+|---|---|---|
+| Briefing prompt (LLM) | ⏳ | Summary + key topics + 5 Qs, structured JSON |
+| Celery task: `generate_briefing` | ⏳ | Auto-triggered after ingest completes |
+| `GET /islands/{id}/sources/{id}/briefing` | ⏳ | Returns briefing JSON |
+| Briefing card in UI | ⏳ | Shows on source click in sidebar |
+
+### 3.2 The Scroll (Study Tools)
+
+| Task | Status | Notes |
+|---|---|---|
+| FAQ generator (LLM) | ⏳ | 10 cited Q&A pairs per island |
+| Glossary generator (LLM) | ⏳ | Key terms defined from sources |
+| Timeline extractor (LLM) | ⏳ | Chronological events, cited |
+| Key Facts extractor (LLM) | ⏳ | Bulleted claims, cited |
+| `POST /islands/{id}/scroll` | ⏳ | Triggers generation, returns scroll JSON |
+| Scroll UI panel | ⏳ | Tabbed: FAQ / Glossary / Timeline / Key Facts |
+
+### 3.3 Poneglyph Links
+
+| Task | Status | Notes |
+|---|---|---|
+| Citation → passage resolver | ⏳ | `{source_id, page, char_offset}` → highlighted text |
+| PDF viewer with highlight | ⏳ | `react-pdf` + scroll-to-passage |
+| URL source viewer | ⏳ | Cached page with passage highlighted |
+
+### 3.4 Expedition Report (Export)
+
+| Task | Status | Notes |
+|---|---|---|
+| Markdown report generator | ⏳ | Island name + sources + briefings + Q&A history |
+| `GET /islands/{id}/export/report` | ⏳ | Returns `.md` file download |
+| ZIP export | ⏳ | Sources + report + scroll |
+
+### 3.5 Tests
+
+| Task | Status | Notes |
+|---|---|---|
+| `tests/test_briefing.py` | ⏳ | Mocked LLM, correct structure |
+| `tests/test_scroll.py` | ⏳ | FAQ/glossary/timeline non-empty, all cited |
+| `tests/test_export.py` | ⏳ | Markdown contains all sources |
+
+**Gate 3 done when:** A 5-source island generates Briefings for all sources and a full Scroll in < 30s total.
+
+---
+
+## Phase 4 — Scholars Debate ⏳
+
+**Goal:** Generate a 5-minute Robin ↔ Clover audio podcast from island sources.
+
+**Estimated effort:** 1 week
+
+### 4.1 Dialogue Script Generator
+
+| Task | Status | Notes |
+|---|---|---|
+| Talking points extractor (LLM) | ⏳ | Structured key claims from island |
+| Dialogue prompt (LLM: gpt-4o) | ⏳ | Robin + Clover exchange, 10–15 turns |
+| Focus area param | ⏳ | User can specify topic focus |
+| Length param | ⏳ | 2 / 5 / 10 minute targets → token budget |
+| `POST /islands/{id}/debate` | ⏳ | Accepts `{length_min, focus}`, returns job_id |
+
+### 4.2 TTS Pipeline
+
+| Task | Status | Notes |
+|---|---|---|
+| `packages/tts/synthesizer.py` | ⏳ | OpenAI tts-1: nova (Robin) + onyx (Clover) |
+| Async parallel TTS (asyncio) | ⏳ | All lines requested concurrently |
+| FFmpeg stitch | ⏳ | 400ms pause between speakers |
+| VTT transcript generator | ⏳ | Synchronized highlighting |
+| `.mp3` → local `/audio/` or S3 | ⏳ | Configurable via env |
+| `GET /islands/{id}/debate/{id}` | ⏳ | Returns `{audio_url, transcript_url, duration_s}` |
+
+### 4.3 Frontend — Audio Player
+
+| Task | Status | Notes |
+|---|---|---|
+| Audio player component | ⏳ | Play/pause, seek, speed (0.75×/1×/1.25×/1.5×) |
+| Transcript panel | ⏳ | Synchronized with playback, speaker labels |
+| Debate generation UI | ⏳ | Length + focus inputs, progress indicator |
+| Download button | ⏳ | Save .mp3 locally |
+
+### 4.4 Tests
+
+| Task | Status | Notes |
+|---|---|---|
+| `tests/test_dialogue_gen.py` | ⏳ | Mocked LLM, correct speaker alternation |
+| `tests/test_tts.py` | ⏳ | Mocked OpenAI TTS, file written |
+| `tests/test_stitch.py` | ⏳ | FFmpeg output is valid .mp3 |
+| Grounding eval (manual) | ⏳ | 3 episodes, ≥ 95% claims traceable |
+
+**Gate 4 done when:** A 5-min Scholars Debate episode generated from a 5-source island, plays in browser, grounding ≥ 95%.
+
+---
+
+## Phase 5 — Knowledge Web ⏳
+
+**Goal:** Visual concept graph + autonomous Robin Mode research.
+
+**Estimated effort:** 1 week
+
+### 5.1 Knowledge Web (Mind Map)
+
+| Task | Status | Notes |
+|---|---|---|
+| Concept triple extractor (LLM) | ⏳ | `(concept, relationship, concept)` JSON |
+| `packages/core/graph_builder.py` | ⏳ | NetworkX in-memory graph |
+| `GET /islands/{id}/graph` | ⏳ | Returns `{nodes[], edges[]}` JSON |
+| `react-flow` graph component | ⏳ | Interactive: zoom, pan, click-to-source |
+| Node → source filter | ⏳ | Click node → highlight which sources mention it |
+| Relationship type filter | ⏳ | supports / contradicts / extends / defines |
+
+### 5.2 Robin Mode (Autonomous Research)
+
+| Task | Status | Notes |
+|---|---|---|
+| Research planner (LLM) | ⏳ | Topic → 5–10 sub-questions |
+| Search integration | ⏳ | Tavily API or Brave Search API |
+| Auto-ingest from search results | ⏳ | Scrape + standard ingest pipeline |
+| `POST /islands/{id}/robin` | ⏳ | Accepts `{topic}`, returns job_id |
+| Robin Mode progress UI | ⏳ | Live feed: "Searching…" → "Ingesting X…" → "Done" |
+
+### 5.3 Tests
+
+| Task | Status | Notes |
+|---|---|---|
+| `tests/test_graph.py` | ⏳ | Triples extracted, graph valid |
+| `tests/test_robin.py` | ⏳ | Mocked search + ingest, 5 sources added |
+
+**Gate 5 done when:** Knowledge Web renders for a 10-source island; Robin Mode ingests 5 web sources for a given topic autonomously.
+
+---
+
+## Phase 6 — Multi-user & Islands ⏳
+
+**Goal:** Auth, sharing, production storage, Qdrant migration.
+
+**Estimated effort:** 1 week
+
+### 6.1 Auth
+
+| Task | Status | Notes |
+|---|---|---|
+| Clerk integration (Next.js) | ⏳ | `@clerk/nextjs` |
+| Clerk JWT validation (FastAPI) | ⏳ | Middleware: `user_id` from token |
+| User row on first login | ⏳ | Supabase `users` table |
+| Protect all island routes | ⏳ | Only island owner can read/write |
+
+### 6.2 Island Sharing
+
+| Task | Status | Notes |
+|---|---|---|
+| Share token generation | ⏳ | Signed, read-only, revocable |
+| `GET /shared/{token}/query` | ⏳ | Public Q&A on shared island |
+| Share link UI | ⏳ | Copy link button in island settings |
+
+### 6.3 Storage Migration
+
+| Task | Status | Notes |
+|---|---|---|
+| S3 bucket setup | ⏳ | Source files + audio files |
+| CloudFront CDN | ⏳ | Audio delivery |
+| ChromaDB → Qdrant migration script | ⏳ | Re-embed not needed; migrate vectors |
+| Qdrant Cloud collection-per-island | ⏳ | |
+
+### 6.4 Supabase Schema
+
+| Task | Status | Notes |
+|---|---|---|
+| `users` table | ⏳ | |
+| `islands` table | ⏳ | |
+| `sources` table | ⏳ | |
+| `source_chunks` table | ⏳ | |
+| `conversations` + `messages` tables | ⏳ | |
+| `debates` table | ⏳ | |
+| Row-level security policies | ⏳ | Users see only their islands |
+
+**Gate 6 done when:** 3 real users each create islands, share one, and Q&A works through share link; audio files served from CloudFront.
+
+---
+
+## Decisions Log
+
+| Date | Decision | Rationale |
+|---|---|---|
+| 2026-12-17 | Stack: Next.js 15 + FastAPI + ChromaDB + Celery + Redis | ML-native backend, React ecosystem frontend, local-first vector store |
+| 2026-12-17 | Embedding: `text-embedding-3-small` (cloud) / `mxbai-embed-large` (local) | Quality/cost balance; local parity acceptable |
+| 2026-12-17 | Reranker: `bge-reranker-v2-m3` from day 1 | Retrieval quality matters more than the marginal latency cost |
+| 2026-12-17 | LLM: `gpt-4o-mini` routine / `gpt-4o` for Debate + Robin Mode | Tiered by complexity; keeps cost ≤ $0.10/episode |
+| 2026-12-17 | TTS: OpenAI `tts-1`, voices nova (Robin) + onyx (Clover) | Low latency, two distinct voices, no extra API |
+| 2026-12-17 | Local mode toggle: `OHARA_MODE=local` env var | Offline-capable; Ollama for embed + LLM, edge-tts for TTS |
+| 2026-12-17 | Auth: Clerk | Fastest to ship; good Next.js SDK |
+| 2026-12-17 | Vector DB: ChromaDB → Qdrant migration path | No code rewrite; same interface |
+
+---
+
+## Errors & Fixes Log
+
+*None yet — project pre-implementation.*
+
+---
+
+## Update Protocol
+
+After every completed task or gate:
+1. Mark tasks ✅ with completion date
+2. Update "Current Status" block at the top
+3. Add any new decisions to the Decisions Log
+4. Add any bugs/fixes to the Errors & Fixes Log
+5. Commit: `docs: update PLAN.md — Gate N complete`
+
