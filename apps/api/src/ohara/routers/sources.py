@@ -1,0 +1,163 @@
+"""Router: /api/islands/{island_id}/sources — ingest management."""
+
+from __future__ import annotations
+
+import os
+import uuid
+from pathlib import Path
+
+import aiofiles
+import structlog
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ohara.db.models import Source, SourceStatus, SourceType
+from ohara.db.session import get_session
+from ohara.schemas.source import SourceCreate, SourceOut, SourceStatusOut
+from ohara.tasks.ingest import ingest_source
+
+log = structlog.get_logger(__name__)
+router = APIRouter(prefix="/api/islands/{island_id}/sources", tags=["sources"])
+
+UPLOAD_DIR = Path(os.getenv("OHARA_UPLOAD_DIR", "/tmp/ohara_uploads"))
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+
+# ── PDF upload ────────────────────────────────────────────────────────────────
+
+@router.post(
+    "/upload",
+    response_model=SourceOut,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Upload a PDF file for ingest",
+)
+async def upload_pdf(
+    island_id: uuid.UUID,
+    file: UploadFile = File(...),
+    title: str = Form(default=""),
+    session: AsyncSession = Depends(get_session),
+):
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Only PDF files are supported on this endpoint")
+
+    # Save to disk
+    dest = UPLOAD_DIR / f"{uuid.uuid4()}_{file.filename}"
+    async with aiofiles.open(dest, "wb") as fh:
+        while chunk := await file.read(1024 * 1024):  # 1 MB chunks
+            await fh.write(chunk)
+
+    source = Source(
+        island_id=island_id,
+        source_type=SourceType.pdf,
+        title=title or file.filename,
+        location=str(dest),
+        status=SourceStatus.pending,
+    )
+    session.add(source)
+    await session.commit()
+    await session.refresh(source)
+
+    # Enqueue Celery task
+    task = ingest_source.delay(str(source.id))
+    source.task_id = task.id
+    await session.commit()
+    await session.refresh(source)
+
+    log.info("source.enqueued", source_id=str(source.id), source_type="pdf", task_id=task.id)
+    return source
+
+
+# ── URL / YouTube / Paste ingest ──────────────────────────────────────────────
+
+@router.post(
+    "",
+    response_model=SourceOut,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Add a URL, YouTube video, or paste for ingest",
+)
+async def create_source(
+    island_id: uuid.UUID,
+    body: SourceCreate,
+    session: AsyncSession = Depends(get_session),
+):
+    if body.source_type in {SourceType.url, SourceType.youtube}:
+        if not body.url:
+            raise HTTPException(status_code=400, detail="url is required for url/youtube sources")
+        location = body.url
+    elif body.source_type == SourceType.paste:
+        if not body.content:
+            raise HTTPException(status_code=400, detail="content is required for paste sources")
+        location = body.content  # stored inline; fine for paste MVP
+    else:
+        raise HTTPException(status_code=400, detail="Unsupported source_type")
+
+    source = Source(
+        island_id=island_id,
+        source_type=body.source_type,
+        title=body.title or (body.url or "Paste"),
+        location=location,
+        status=SourceStatus.pending,
+    )
+    session.add(source)
+    await session.commit()
+    await session.refresh(source)
+
+    task = ingest_source.delay(str(source.id))
+    source.task_id = task.id
+    await session.commit()
+    await session.refresh(source)
+
+    log.info(
+        "source.enqueued",
+        source_id=str(source.id),
+        source_type=body.source_type,
+        task_id=task.id,
+    )
+    return source
+
+
+# ── List / Status / Delete ────────────────────────────────────────────────────
+
+@router.get("", response_model=list[SourceOut])
+async def list_sources(
+    island_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+):
+    result = await session.execute(
+        select(Source)
+        .where(Source.island_id == island_id)
+        .order_by(Source.created_at.desc())
+    )
+    return result.scalars().all()
+
+
+@router.get("/{source_id}/status", response_model=SourceStatusOut)
+async def get_source_status(
+    island_id: uuid.UUID,
+    source_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+):
+    source = await session.get(Source, source_id)
+    if not source or source.island_id != island_id:
+        raise HTTPException(status_code=404, detail="Source not found")
+    return source
+
+
+@router.delete("/{source_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_source(
+    island_id: uuid.UUID,
+    source_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+):
+    source = await session.get(Source, source_id)
+    if not source or source.island_id != island_id:
+        raise HTTPException(status_code=404, detail="Source not found")
+    # Remove from ChromaDB
+    try:
+        from ohara.core import vectorstore as vs
+        vs.delete_source(str(island_id), str(source_id))
+    except Exception as exc:
+        log.warning("source.chroma_delete_failed", error=str(exc))
+    await session.delete(source)
+    await session.commit()

@@ -19,18 +19,20 @@
 
 ## Current Status
 
-**Phase:** 1 — Project Scaffold  
-**Active gate:** Gate 1 ✅ COMPLETE (commit fb00e28, 2026-12-17)  
-**Next gate:** Gate 2 — Ingest Pipeline MVP
+**Phase:** 2 — Core Archive (Gate 2 backend complete)
+**Active gate:** Gate 2 🔄 Backend ✅ · Frontend ⏳  
+**Next gate:** Gate 2 Frontend (upload page + chat + citation chips)
 
-**Gate 1 delivered:**
-- FastAPI: main.py, health router, pydantic-settings config, structlog, Celery app
-- 3/3 pytest-asyncio health tests passing · ruff lint clean
-- Next.js 15 + shadcn/ui Ohara-themed home page
-- docker-compose: redis + chromadb + postgres + api + worker + web
-- Makefile, .env.example, .gitignore, Dockerfiles (api + web)
-**Blocking issues:** None
-**Next action:** Initialize monorepo, install base dependencies, run Hello World API
+**Gate 2 backend delivered:**
+- DB layer: Island/Source/Conversation/Message ORM models + async session + init_db()
+- Ingest adapters: pdf.py (PyMuPDF), url.py (trafilatura), youtube.py (v1.x API), paste.py
+- Core pipeline: chunker (512-tok, 64-overlap, section-aware, global chunk_index) · embedder (OpenAI + Ollama) · ChromaDB vectorstore · retriever · bge-reranker-v2-m3 · context_builder (Robin prompt, numbered citations)
+- Celery task: `ingest_source` (sync engine, parse → chunk → embed → upsert → status update)
+- Pydantic schemas: island, source, query request/response
+- FastAPI routers: islands CRUD · sources (upload/URL/YT/paste) · query (SSE streaming)
+- Tests: 15/15 passing (3 health + 12 Gate 2) · ruff lint clean · psycopg2-binary added
+**Blocking issues:** None  
+**Next action:** Gate 2 frontend — /upload page + /chat page + citation chips
 
 ---
 
@@ -39,8 +41,8 @@
 | Gate | Name | Done when | Status |
 |---|---|---|---|
 | **0** | Docs & Planning | README + PRODUCT + ARCHITECTURE + KPIs + PLAN + WORKFLOW written | ✅ |
-| **1** | Repo Scaffold | Monorepo running locally, Next.js + FastAPI both reachable | ⏳ |
-| **2** | Core Archive | PDF/URL/YT ingest → embed → ChromaDB → grounded Q&A with citations | ⏳ |
+|| **1** | Repo Scaffold | Monorepo running locally, Next.js + FastAPI both reachable | ✅ |
+|| **2** | Core Archive | PDF/URL/YT ingest → embed → ChromaDB → grounded Q&A with citations | 🔄 |
 | **3** | Scholar's Toolkit | Briefing + Scroll + Poneglyph links + Expedition Report export | ⏳ |
 | **4** | Scholars Debate | Dialogue script → TTS → stitched .mp3 → in-browser player | ⏳ |
 | **5** | Knowledge Web | Concept graph (react-flow) + Robin Mode (autonomous research) | ⏳ |
