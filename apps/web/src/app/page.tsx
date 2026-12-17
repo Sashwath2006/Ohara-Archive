@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 
 export default function HomePage() {
@@ -38,12 +37,18 @@ export default function HomePage() {
           is a local-first research assistant built for anyone who refuses to let knowledge burn.
         </p>
         <div className="flex gap-3 flex-wrap justify-center">
-          <Button asChild className="bg-[oklch(0.55_0.15_180)] hover:bg-[oklch(0.48_0.15_180)] text-white">
-            <Link href="/upload">Upload Documents →</Link>
-          </Button>
-          <Button variant="outline" asChild>
-            <Link href="/chat">Open Chat</Link>
-          </Button>
+          <Link
+            href="/upload"
+            className="inline-flex items-center justify-center rounded-lg px-4 h-9 text-sm font-medium bg-[oklch(0.55_0.15_180)] hover:bg-[oklch(0.48_0.15_180)] text-white transition-colors"
+          >
+            Upload Documents →
+          </Link>
+          <Link
+            href="/chat"
+            className="inline-flex items-center justify-center rounded-lg border border-border px-4 h-9 text-sm font-medium bg-background hover:bg-muted transition-colors"
+          >
+            Open Chat
+          </Link>
         </div>
       </section>
 

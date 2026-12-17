@@ -19,20 +19,32 @@
 
 ## Current Status
 
-**Phase:** 2 — Core Archive (Gate 2 backend complete)
-**Active gate:** Gate 2 🔄 Backend ✅ · Frontend ⏳  
-**Next gate:** Gate 2 Frontend (upload page + chat + citation chips)
+**Phase:** 2 — Core Archive (Gate 2 COMPLETE ✅)
+**Active gate:** Gate 3 ⏳ — Scholar's Toolkit  
+**Next gate:** Gate 3 — Briefing + Scroll + Expedition Report
 
-**Gate 2 backend delivered:**
+**Gate 2 fully delivered (backend + frontend):**
+
+*Backend (commit `78b5818`):*
 - DB layer: Island/Source/Conversation/Message ORM models + async session + init_db()
 - Ingest adapters: pdf.py (PyMuPDF), url.py (trafilatura), youtube.py (v1.x API), paste.py
 - Core pipeline: chunker (512-tok, 64-overlap, section-aware, global chunk_index) · embedder (OpenAI + Ollama) · ChromaDB vectorstore · retriever · bge-reranker-v2-m3 · context_builder (Robin prompt, numbered citations)
 - Celery task: `ingest_source` (sync engine, parse → chunk → embed → upsert → status update)
 - Pydantic schemas: island, source, query request/response
 - FastAPI routers: islands CRUD · sources (upload/URL/YT/paste) · query (SSE streaming)
-- Tests: 15/15 passing (3 health + 12 Gate 2) · ruff lint clean · psycopg2-binary added
+- Tests: 15/15 passing · ruff lint clean
+
+*Frontend (this commit):*
+- `lib/api.ts` — typed API client + SSE ReadableStream reader
+- `components/IslandSidebar.tsx` — island CRUD + sessionStorage persistence
+- `app/(app)/layout.tsx` — shared shell: top nav + island sidebar
+- `app/(app)/upload/page.tsx` — PDF drag-drop / URL+YouTube / paste tabs · 2 s source status polling
+- `app/(app)/chat/page.tsx` — SSE streaming chat · `[N]` citation chips · expandable citation panel
+- `lib/utils.ts` — `cn()` via clsx + tailwind-merge
+- Installed: clsx, tailwind-merge · Next.js build: 0 errors · tsc: 0 errors
+
 **Blocking issues:** None  
-**Next action:** Gate 2 frontend — /upload page + /chat page + citation chips
+**Next action:** Gate 3 — Scholar's Toolkit (briefing, scroll, Poneglyph links, export)
 
 ---
 
@@ -42,7 +54,7 @@
 |---|---|---|---|
 | **0** | Docs & Planning | README + PRODUCT + ARCHITECTURE + KPIs + PLAN + WORKFLOW written | ✅ |
 || **1** | Repo Scaffold | Monorepo running locally, Next.js + FastAPI both reachable | ✅ |
-|| **2** | Core Archive | PDF/URL/YT ingest → embed → ChromaDB → grounded Q&A with citations | 🔄 |
+|| **2** | Core Archive | PDF/URL/YT ingest → embed → ChromaDB → grounded Q&A with citations | ✅ |
 | **3** | Scholar's Toolkit | Briefing + Scroll + Poneglyph links + Expedition Report export | ⏳ |
 | **4** | Scholars Debate | Dialogue script → TTS → stitched .mp3 → in-browser player | ⏳ |
 | **5** | Knowledge Web | Concept graph (react-flow) + Robin Mode (autonomous research) | ⏳ |
