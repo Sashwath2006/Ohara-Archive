@@ -19,8 +19,16 @@
 
 ## Current Status
 
-**Phase:** 0 — Documentation & Planning
-**Active gate:** Gate 0 → Gate 1 (project scaffold)
+**Phase:** 1 — Project Scaffold  
+**Active gate:** Gate 1 ✅ COMPLETE (commit fb00e28, 2026-12-17)  
+**Next gate:** Gate 2 — Ingest Pipeline MVP
+
+**Gate 1 delivered:**
+- FastAPI: main.py, health router, pydantic-settings config, structlog, Celery app
+- 3/3 pytest-asyncio health tests passing · ruff lint clean
+- Next.js 15 + shadcn/ui Ohara-themed home page
+- docker-compose: redis + chromadb + postgres + api + worker + web
+- Makefile, .env.example, .gitignore, Dockerfiles (api + web)
 **Blocking issues:** None
 **Next action:** Initialize monorepo, install base dependencies, run Hello World API
 
