@@ -19,9 +19,9 @@
 
 ## Current Status
 
-**Phase:** 3 — Scholar's Toolkit (Gate 3 COMPLETE ✅)
-**Active gate:** Gate 4 ⏳ — Scholar's Debate (TTS audio overview)  
-**Next gate:** Gate 4 — Dialogue script → TTS → stitched .mp3 → in-browser player
+**Phase:** 4 — Scholar's Debate (Gate 4 COMPLETE ✅)
+**Active gate:** Gate 4 ✅ — Scholar's Debate (TTS audio overview)  
+**Next gate:** Gate 5 — (TBD)
 
 **Gate 3 fully delivered (backend + frontend):**
 

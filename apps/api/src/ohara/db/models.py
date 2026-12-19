@@ -215,3 +215,42 @@ class Scroll(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+# ── Gate 4: Scholar's Debate ────────────────────────────────────────────────
+
+
+class DebateStatus(StrEnum):
+    pending = "pending"
+    processing = "processing"
+    tts = "tts"
+    complete = "complete"
+    error = "error"
+
+
+class Debate(Base):
+    """TTS audio debate between Robin and Nami grounded in island sources."""
+
+    __tablename__ = "debates"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    island_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("islands.id", ondelete="CASCADE"), nullable=False
+    )
+    # list[{"speaker": "robin"|"nami", "text": "..."}]
+    script: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(
+        Enum(DebateStatus, name="debate_status_enum"),
+        default=DebateStatus.pending,
+        nullable=False,
+    )
+    audio_path: Mapped[str] = mapped_column(Text, default="")
+    error_message: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

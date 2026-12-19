@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from ohara.core.config import settings
 from ohara.core.logging import configure_logging, get_logger
+from ohara.routers.debate import router as debate_router
 from ohara.routers.health import router as health_router
 from ohara.routers.islands import router as islands_router
 from ohara.routers.query import router as query_router
@@ -66,6 +67,7 @@ def create_app() -> FastAPI:
     app.include_router(sources_router)
     app.include_router(query_router)
     app.include_router(scholar_router)
+    app.include_router(debate_router)
 
     return app
 
