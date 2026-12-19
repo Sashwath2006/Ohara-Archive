@@ -46,6 +46,46 @@ export type SSEEvent =
   | { type: "done" }
   | { type: "error"; detail: string };
 
+// ── Scholar types ─────────────────────────────────────────────────────────────
+
+export type ScholarStatus = "pending" | "processing" | "complete" | "error";
+
+export interface Briefing {
+  id: string;
+  source_id: string;
+  island_id: string;
+  status: ScholarStatus;
+  summary: string | null;
+  key_topics: string[];
+  questions: string[];
+  error_message: string | null;
+  created_at: string;
+}
+
+export interface BriefingTriggerOut {
+  briefing_id: string;
+  task_id: string;
+  status: ScholarStatus;
+}
+
+export interface IslandScroll {
+  id: string;
+  island_id: string;
+  status: ScholarStatus;
+  faqs: { question: string; answer: string; citation_text: string }[];
+  glossary: { term: string; definition: string; citation_text: string }[];
+  timeline: { date: string; event: string; citation_text: string }[];
+  key_facts: { fact: string; citation_text: string }[];
+  error_message: string | null;
+  created_at: string;
+}
+
+export interface ScrollTriggerOut {
+  scroll_id: string;
+  task_id: string;
+  status: ScholarStatus;
+}
+
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 async function req<T>(
@@ -107,6 +147,49 @@ export const getSourceStatus = (
 
 export const listSources = (islandId: string): Promise<Source[]> =>
   req<Source[]>("GET", `/api/v1/islands/${islandId}/sources`);
+
+// ── Scholar — Briefings ───────────────────────────────────────────────────────
+
+export const triggerBriefing = (
+  islandId: string,
+  sourceId: string,
+): Promise<BriefingTriggerOut> =>
+  req<BriefingTriggerOut>(
+    "POST",
+    `/api/islands/${islandId}/briefings/${sourceId}`,
+  );
+
+export const getBriefing = (
+  islandId: string,
+  sourceId: string,
+): Promise<Briefing> =>
+  req<Briefing>("GET", `/api/islands/${islandId}/briefings/${sourceId}`);
+
+export const listBriefings = (islandId: string): Promise<Briefing[]> =>
+  req<Briefing[]>("GET", `/api/islands/${islandId}/briefings`);
+
+// ── Scholar — Scroll ──────────────────────────────────────────────────────────
+
+export const triggerScroll = (islandId: string): Promise<ScrollTriggerOut> =>
+  req<ScrollTriggerOut>("POST", `/api/islands/${islandId}/scroll`);
+
+export const getScroll = (islandId: string): Promise<IslandScroll> =>
+  req<IslandScroll>("GET", `/api/islands/${islandId}/scroll`);
+
+// ── Scholar — Export ──────────────────────────────────────────────────────────
+
+/** Returns a Blob of the Markdown report — caller triggers download. */
+export async function downloadReport(islandId: string): Promise<Blob> {
+  const res = await fetch(
+    `${API_BASE}/api/islands/${islandId}/export/report`,
+    { method: "GET" },
+  );
+  if (!res.ok) {
+    const text = await res.text().catch(() => res.statusText);
+    throw new Error(`${res.status} ${text}`);
+  }
+  return res.blob();
+}
 
 // ── SSE Query streaming ───────────────────────────────────────────────────────
 

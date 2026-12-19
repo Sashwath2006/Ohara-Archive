@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { IslandSidebar } from "@/components/IslandSidebar";
 import { cn } from "@/lib/utils";
 
-/** Shared layout for /upload and /chat — island sidebar + top nav */
+/** Shared layout for /upload, /chat, /briefings, /scroll — island sidebar + top nav */
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [islandId, setIslandId] = React.useState<string | null>(null);
@@ -34,9 +34,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-1">
             <NavLink href="/upload" active={pathname === "/upload"}>Upload</NavLink>
             <NavLink href="/chat" active={pathname === "/chat"}>Chat</NavLink>
+            <NavLink href="/briefings" active={pathname === "/briefings"}>Briefings</NavLink>
+            <NavLink href="/scroll" active={pathname === "/scroll"}>Island Scroll</NavLink>
           </div>
         </div>
-        <Badge variant="outline" className="font-mono text-xs">Gate 2</Badge>
+        <Badge variant="outline" className="font-mono text-xs">Gate 3</Badge>
       </nav>
 
       {/* Body: sidebar + content */}

@@ -125,6 +125,15 @@ def ingest_source(self: Task, source_id: str) -> dict:
             _update_source(session, source_id, status="complete", chunk_count=len(chunks))
             log_ctx.info("ingest.complete", chunk_count=len(chunks))
 
+            # ── 6. Auto-trigger briefing ──────────────────────────────────
+            try:
+                from ohara.tasks.briefing import generate_briefing
+
+                generate_briefing.delay(source_id, island_id)
+                log_ctx.info("ingest.briefing_queued", source_id=source_id)
+            except Exception as brief_exc:
+                log_ctx.warning("ingest.briefing_queue_failed", error=str(brief_exc))
+
             return {"chunk_count": len(chunks)}
 
         except Exception as exc:

@@ -145,3 +145,73 @@ class Message(Base):
     conversation: Mapped[Conversation] = relationship(
         "Conversation", back_populates="messages"
     )
+
+
+# ── Gate 3: Scholar's Toolkit ──────────────────────────────────────────────
+
+
+class ScholarStatus(StrEnum):
+    pending = "pending"
+    processing = "processing"
+    complete = "complete"
+    error = "error"
+
+
+class Briefing(Base):
+    """LLM-generated briefing for a single Source (summary + topics + questions)."""
+
+    __tablename__ = "briefings"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    source_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("sources.id", ondelete="CASCADE"), nullable=False
+    )
+    island_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("islands.id", ondelete="CASCADE"), nullable=False
+    )
+    summary: Mapped[str] = mapped_column(Text, default="")
+    key_topics: Mapped[list] = mapped_column(JSON, default=list)   # list[str]
+    questions: Mapped[list] = mapped_column(JSON, default=list)    # list[str]
+    status: Mapped[str] = mapped_column(
+        Enum(ScholarStatus, name="scholar_status_enum"),
+        default=ScholarStatus.pending,
+        nullable=False,
+    )
+    error_message: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class Scroll(Base):
+    """LLM-generated island-wide study scroll: FAQ / glossary / timeline / key facts."""
+
+    __tablename__ = "scrolls"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    island_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("islands.id", ondelete="CASCADE"), nullable=False
+    )
+    faqs: Mapped[list] = mapped_column(JSON, default=list)       # list[{question,answer,citation_text}]
+    glossary: Mapped[list] = mapped_column(JSON, default=list)   # list[{term,definition,citation_text}]
+    timeline: Mapped[list] = mapped_column(JSON, default=list)   # list[{date,event,citation_text}]
+    key_facts: Mapped[list] = mapped_column(JSON, default=list)  # list[{fact,citation_text}]
+    status: Mapped[str] = mapped_column(
+        Enum(ScholarStatus, name="scholar_status_enum", create_constraint=False),
+        default=ScholarStatus.pending,
+        nullable=False,
+    )
+    error_message: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

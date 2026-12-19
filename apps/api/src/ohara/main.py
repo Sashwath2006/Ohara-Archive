@@ -14,6 +14,7 @@ from ohara.core.logging import configure_logging, get_logger
 from ohara.routers.health import router as health_router
 from ohara.routers.islands import router as islands_router
 from ohara.routers.query import router as query_router
+from ohara.routers.scholar import router as scholar_router
 from ohara.routers.sources import router as sources_router
 
 logger = get_logger(__name__)
@@ -64,6 +65,7 @@ def create_app() -> FastAPI:
     app.include_router(islands_router)
     app.include_router(sources_router)
     app.include_router(query_router)
+    app.include_router(scholar_router)
 
     return app
 

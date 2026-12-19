@@ -1,7 +1,7 @@
 # Ohara Archive — Implementation Plan
 
 > Living document. Updated after every completed milestone.
-> Last updated: 2026-12-17 · Status: Pre-implementation · Gate 0 fully complete
+> Last updated: 2026-12-19 · Gate 3 COMPLETE ✅
 
 ---
 
@@ -19,9 +19,31 @@
 
 ## Current Status
 
-**Phase:** 2 — Core Archive (Gate 2 COMPLETE ✅)
-**Active gate:** Gate 3 ⏳ — Scholar's Toolkit  
-**Next gate:** Gate 3 — Briefing + Scroll + Expedition Report
+**Phase:** 3 — Scholar's Toolkit (Gate 3 COMPLETE ✅)
+**Active gate:** Gate 4 ⏳ — Scholar's Debate (TTS audio overview)  
+**Next gate:** Gate 4 — Dialogue script → TTS → stitched .mp3 → in-browser player
+
+**Gate 3 fully delivered (backend + frontend):**
+
+*Backend (new files in Gate 3):*
+- ORM: `ScholarStatus` StrEnum · `Briefing` · `IslandScroll` · `ConceptLink` appended to `db/models.py`
+- Pydantic schemas: `schemas/scholar.py` (6 schemas)
+- Core: `core/briefer.py` — `generate_briefing` + `generate_scroll` (Robin persona, JSON-only LLM output)
+- Core: `core/exporter.py` — `render_briefing`, `render_scroll`, `render_export` (pure Python Markdown)
+- Celery tasks: `tasks/briefing.py` (queue `briefing`) · `tasks/scroll.py` (queue `briefing`)
+- Router: `routers/scholar.py` — 6 routes: POST/GET briefings per source · POST/GET scroll · GET export report
+- `tasks/ingest.py` patched — auto-dispatches briefing task on ingest success
+- `main.py` patched — scholar router registered
+- Tests: 48/48 passing (Gate 2 baseline 15 + Gate 3 33 new) · ruff lint clean · tsc 0 errors
+
+*Frontend (Gate 3):*
+- `lib/api.ts` extended — `Briefing`, `IslandScroll`, `ScholarStatus` types + 6 new API calls + `downloadReport`
+- `app/(app)/layout.tsx` — added Briefings + Island Scroll nav links; badge bumped to Gate 3
+- `app/(app)/briefings/page.tsx` — per-source briefing cards (expand/collapse, re-trigger, 5 s poll for in-progress)
+- `app/(app)/scroll/page.tsx` — island scroll tabs (FAQ · Glossary · Timeline · Key Facts) + Expedition Report download
+
+**Blocking issues:** None  
+**Next action:** Gate 4 — Scholar's Debate (TTS audio overview)
 
 **Gate 2 fully delivered (backend + frontend):**
 
@@ -55,7 +77,7 @@
 | **0** | Docs & Planning | README + PRODUCT + ARCHITECTURE + KPIs + PLAN + WORKFLOW written | ✅ |
 || **1** | Repo Scaffold | Monorepo running locally, Next.js + FastAPI both reachable | ✅ |
 || **2** | Core Archive | PDF/URL/YT ingest → embed → ChromaDB → grounded Q&A with citations | ✅ |
-| **3** | Scholar's Toolkit | Briefing + Scroll + Poneglyph links + Expedition Report export | ⏳ |
+|| **3** | Scholar's Toolkit | Briefing + Scroll + Poneglyph links + Expedition Report export | ✅ |
 | **4** | Scholars Debate | Dialogue script → TTS → stitched .mp3 → in-browser player | ⏳ |
 | **5** | Knowledge Web | Concept graph (react-flow) + Robin Mode (autonomous research) | ⏳ |
 | **6** | Multi-user & Islands | Clerk auth + island sharing + S3 + Qdrant migration | ⏳ |
