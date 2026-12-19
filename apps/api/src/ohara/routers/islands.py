@@ -6,9 +6,10 @@ import uuid
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ohara.core.auth import get_optional_user_id
 from ohara.db.models import Island, Source
 from ohara.db.session import get_session
 from ohara.schemas.island import IslandCreate, IslandOut, IslandUpdate
@@ -21,18 +22,39 @@ router = APIRouter(prefix="/api/islands", tags=["islands"])
 async def create_island(
     body: IslandCreate,
     session: AsyncSession = Depends(get_session),
+    user_id: str | None = Depends(get_optional_user_id),
 ) -> Island:
-    island = Island(name=body.name, description=body.description)
+    island = Island(
+        name=body.name,
+        description=body.description,
+        owner_id=user_id,
+    )
     session.add(island)
     await session.commit()
     await session.refresh(island)
-    log.info("island.created", island_id=str(island.id), name=island.name)
+    log.info("island.created", island_id=str(island.id), name=island.name, owner=user_id)
     return island
 
 
 @router.get("", response_model=list[IslandOut])
-async def list_islands(session: AsyncSession = Depends(get_session)):
-    result = await session.execute(select(Island).order_by(Island.created_at.desc()))
+async def list_islands(
+    session: AsyncSession = Depends(get_session),
+    user_id: str | None = Depends(get_optional_user_id),
+):
+    if user_id:
+        # Return islands owned by this user OR legacy un-owned islands
+        result = await session.execute(
+            select(Island)
+            .where(or_(Island.owner_id == user_id, Island.owner_id.is_(None)))
+            .order_by(Island.created_at.desc())
+        )
+    else:
+        # Unauthenticated — return only un-owned (legacy) islands
+        result = await session.execute(
+            select(Island)
+            .where(Island.owner_id.is_(None))
+            .order_by(Island.created_at.desc())
+        )
     return result.scalars().all()
 
 
@@ -40,10 +62,12 @@ async def list_islands(session: AsyncSession = Depends(get_session)):
 async def get_island(
     island_id: uuid.UUID,
     session: AsyncSession = Depends(get_session),
+    user_id: str | None = Depends(get_optional_user_id),
 ):
     island = await session.get(Island, island_id)
     if not island:
         raise HTTPException(status_code=404, detail="Island not found")
+    _check_access(island, user_id)
     # Attach source count
     count_q = await session.execute(
         select(func.count()).where(Source.island_id == island_id)
@@ -57,10 +81,12 @@ async def update_island(
     island_id: uuid.UUID,
     body: IslandUpdate,
     session: AsyncSession = Depends(get_session),
+    user_id: str | None = Depends(get_optional_user_id),
 ):
     island = await session.get(Island, island_id)
     if not island:
         raise HTTPException(status_code=404, detail="Island not found")
+    _check_access(island, user_id)
     if body.name is not None:
         island.name = body.name
     if body.description is not None:
@@ -74,10 +100,25 @@ async def update_island(
 async def delete_island(
     island_id: uuid.UUID,
     session: AsyncSession = Depends(get_session),
+    user_id: str | None = Depends(get_optional_user_id),
 ):
     island = await session.get(Island, island_id)
     if not island:
         raise HTTPException(status_code=404, detail="Island not found")
+    _check_access(island, user_id)
     await session.delete(island)
     await session.commit()
     log.info("island.deleted", island_id=str(island_id))
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _check_access(island: Island, user_id: str | None) -> None:
+    """Raise 403 if the island is owned by someone other than the caller."""
+    if island.owner_id and island.owner_id != user_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have access to this island",
+        )

@@ -1,7 +1,7 @@
 # Ohara Archive — Implementation Plan
 
 > Living document. Updated after every completed milestone.
-> Last updated: 2026-12-19 · Gate 6 COMPLETE ✅
+> Last updated: 2026-12-19 · Gate 7 COMPLETE ✅
 
 ---
 
@@ -19,9 +19,9 @@
 
 ## Current Status
 
-**Phase:** 6 — Auth & Sharing (Gate 6 COMPLETE ✅)
-**Active gate:** Gate 6 ✅ — Clerk JWT auth + island share tokens + public read-only Q&A  
-**Next gate:** Gate 7 — (TBD)
+**Phase:** 7 — Polish & Production Readiness (Gate 7 COMPLETE ✅)
+**Active gate:** Gate 7 ✅ — Sign-in/up pages, island ownership, landing page, Alembic, error boundaries, Docker Compose  
+**Next gate:** Gate 8 — (TBD)
 
 **Gate 6 fully delivered (backend + frontend):**
 

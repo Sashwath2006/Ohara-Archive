@@ -55,6 +55,11 @@ class Island(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
+    # Clerk user_id of the owner — nullable so pre-auth islands still work
+    owner_id: Mapped[str | None] = mapped_column(
+        String(255), nullable=True, index=True, default=None
+    )
+
     sources: Mapped[list[Source]] = relationship(
         "Source", back_populates="island", cascade="all, delete-orphan"
     )
