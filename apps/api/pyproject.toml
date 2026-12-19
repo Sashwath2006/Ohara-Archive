@@ -43,6 +43,7 @@ dependencies = [
     "chromadb>=0.5.0",
     "sentence-transformers>=3.0.0",
     "pydub>=0.25.0",
+    "tavily-python>=0.5.0",
 ]
 
 [project.optional-dependencies]

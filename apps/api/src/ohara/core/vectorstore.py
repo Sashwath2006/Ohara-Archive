@@ -77,6 +77,29 @@ def delete_source(island_id: str, source_id: str) -> None:
     collection.delete(where={"source_id": source_id})
 
 
+def get_all_chunks(island_id: str, limit: int = 100) -> list[dict[str, Any]]:
+    """Retrieve up to `limit` chunks from an island collection (no embedding needed).
+
+    Returns a list of dicts with keys: text, source_id.
+    Used by the graph builder to extract concept triples.
+    """
+    collection = get_collection(island_id)
+    count = collection.count()
+    if count == 0:
+        return []
+
+    n = min(limit, count)
+    results = collection.get(
+        limit=n,
+        include=["documents", "metadatas"],
+    )
+    out: list[dict[str, Any]] = []
+    for i, doc in enumerate(results.get("documents") or []):
+        meta = (results.get("metadatas") or [])[i] if results.get("metadatas") else {}
+        out.append({"text": doc, "source_id": str(meta.get("source_id", ""))})
+    return out
+
+
 def query(
     island_id: str,
     query_embedding: list[float],

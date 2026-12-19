@@ -37,9 +37,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <NavLink href="/briefings" active={pathname === "/briefings"}>Briefings</NavLink>
             <NavLink href="/scroll" active={pathname === "/scroll"}>Island Scroll</NavLink>
             <NavLink href="/debate" active={pathname === "/debate"}>Debate</NavLink>
+            <NavLink href="/graph" active={pathname === "/graph"}>Knowledge Web</NavLink>
+            <NavLink href="/robin" active={pathname === "/robin"}>Robin Mode</NavLink>
           </div>
         </div>
-        <Badge variant="outline" className="font-mono text-xs">Gate 4</Badge>
+        <Badge variant="outline" className="font-mono text-xs">Gate 5</Badge>
       </nav>
 
       {/* Body: sidebar + content */}

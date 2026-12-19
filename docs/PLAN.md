@@ -19,9 +19,9 @@
 
 ## Current Status
 
-**Phase:** 4 — Scholar's Debate (Gate 4 COMPLETE ✅)
-**Active gate:** Gate 4 ✅ — Scholar's Debate (TTS audio overview)  
-**Next gate:** Gate 5 — (TBD)
+**Phase:** 5 — Knowledge Web (Gate 5 COMPLETE ✅)
+**Active gate:** Gate 5 ✅ — Knowledge Web (concept graph + Robin Mode autonomous research)  
+**Next gate:** Gate 6 — (TBD)
 
 **Gate 3 fully delivered (backend + frontend):**
 

@@ -248,3 +248,11 @@ export async function queryStream(
     }
   }
 }
+
+// ── Island session helpers ─────────────────────────────────────────────────
+
+/** Returns the current island ID from sessionStorage, or null. */
+export function getIslandId(): string | null {
+  if (typeof window === "undefined") return null;
+  return sessionStorage.getItem("ohara_island_id");
+}

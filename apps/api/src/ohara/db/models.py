@@ -254,3 +254,83 @@ class Debate(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+# ── Gate 5: Knowledge Web ───────────────────────────────────────────────────
+
+
+class KnowledgeGraphStatus(StrEnum):
+    pending = "pending"
+    processing = "processing"
+    complete = "complete"
+    error = "error"
+
+
+class KnowledgeGraph(Base):
+    """LLM-extracted concept graph for an island (cached, rebuildable)."""
+
+    __tablename__ = "knowledge_graphs"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    island_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("islands.id", ondelete="CASCADE"), nullable=False
+    )
+    # list[{id, label, sources: [source_id]}]
+    nodes: Mapped[list] = mapped_column(JSON, default=list)
+    # list[{id, source, target, label, color}]
+    edges: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(
+        Enum(KnowledgeGraphStatus, name="knowledge_graph_status_enum"),
+        default=KnowledgeGraphStatus.pending,
+        nullable=False,
+    )
+    error_message: Mapped[str] = mapped_column(Text, default="")
+    task_id: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+# ── Gate 5: Robin Mode ──────────────────────────────────────────────────────
+
+
+class RobinResearchStatus(StrEnum):
+    pending = "pending"
+    processing = "processing"
+    complete = "complete"
+    error = "error"
+
+
+class RobinResearch(Base):
+    """A single Robin Mode autonomous research run for an island."""
+
+    __tablename__ = "robin_research"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    island_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("islands.id", ondelete="CASCADE"), nullable=False
+    )
+    topic: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(
+        Enum(RobinResearchStatus, name="robin_research_status_enum"),
+        default=RobinResearchStatus.pending,
+        nullable=False,
+    )
+    # list[{type, message, ...extra}] — live progress log
+    events: Mapped[list] = mapped_column(JSON, default=list)
+    sources_added: Mapped[int] = mapped_column(Integer, default=0)
+    error_message: Mapped[str] = mapped_column(Text, default="")
+    task_id: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
