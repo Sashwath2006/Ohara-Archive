@@ -1,7 +1,7 @@
 # Ohara Archive — Implementation Plan
 
 > Living document. Updated after every completed milestone.
-> Last updated: 2026-12-19 · Gate 3 COMPLETE ✅
+> Last updated: 2026-12-19 · Gate 6 COMPLETE ✅
 
 ---
 
@@ -19,11 +19,30 @@
 
 ## Current Status
 
-**Phase:** 5 — Knowledge Web (Gate 5 COMPLETE ✅)
-**Active gate:** Gate 5 ✅ — Knowledge Web (concept graph + Robin Mode autonomous research)  
-**Next gate:** Gate 6 — (TBD)
+**Phase:** 6 — Auth & Sharing (Gate 6 COMPLETE ✅)
+**Active gate:** Gate 6 ✅ — Clerk JWT auth + island share tokens + public read-only Q&A  
+**Next gate:** Gate 7 — (TBD)
 
-**Gate 3 fully delivered (backend + frontend):**
+**Gate 6 fully delivered (backend + frontend):**
+
+*Backend (new files in Gate 6):*
+- `core/auth.py` — Clerk JWKS JWT verification; `get_optional_user_id` / `get_current_user_id` / `require_user_id` FastAPI deps
+- `routers/share.py` — `POST /api/islands/{id}/share` (create token), `GET /api/islands/{id}/share` (list), `DELETE /api/islands/{id}/share/{id}` (revoke), `GET /api/shared/{token}` (public meta), `GET /api/shared/{token}/sources`, `POST /api/shared/{token}/query` (public SSE Q&A)
+- `db/models.py` — `IslandShare` ORM appended via `cat >>`
+- `main.py` — `share_router` registered
+- `pyproject.toml` — `python-jose[cryptography]>=3.3.0`
+- Tests: 80/80 passing (Gate 5 baseline 67 + Gate 6 13 new) · ruff lint clean
+
+*Frontend (Gate 6):*
+- `app/layout.tsx` — `ClerkProvider` wrapping root layout
+- `middleware.ts` — Clerk middleware protecting all `(app)/*` routes; `/shared/[token]` explicitly public
+- `app/(app)/layout.tsx` — `UserButton` in top nav; badge bumped to Gate 6
+- `components/ShareButton.tsx` — generate/copy/revoke share links
+- `components/IslandSidebar.tsx` — ShareButton integrated when island selected
+- `app/shared/[token]/page.tsx` — public read-only island page with SSE Q&A chat
+
+**Blocking issues:** None  
+**Next action:** Gate 7 — (TBD)
 
 *Backend (new files in Gate 3):*
 - ORM: `ScholarStatus` StrEnum · `Briefing` · `IslandScroll` · `ConceptLink` appended to `db/models.py`

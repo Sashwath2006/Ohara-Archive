@@ -18,6 +18,7 @@ from ohara.routers.islands import router as islands_router
 from ohara.routers.query import router as query_router
 from ohara.routers.robin import router as robin_router
 from ohara.routers.scholar import router as scholar_router
+from ohara.routers.share import router as share_router
 from ohara.routers.sources import router as sources_router
 
 logger = get_logger(__name__)
@@ -72,6 +73,7 @@ def create_app() -> FastAPI:
     app.include_router(debate_router)
     app.include_router(graph_router)
     app.include_router(robin_router)
+    app.include_router(share_router)
 
     return app
 

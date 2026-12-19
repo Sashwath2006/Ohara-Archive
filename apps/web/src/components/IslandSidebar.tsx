@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { type Island, listIslands, createIsland, deleteIsland } from "@/lib/api";
+import { ShareButton } from "@/components/ShareButton";
 
 interface Props {
   selectedId: string | null;
@@ -103,6 +104,13 @@ export function IslandSidebar({ selectedId, onSelect }: Props) {
           ))
         )}
       </div>
+
+      {/* Share button — shown when an island is selected */}
+      {selectedId && (
+        <div className="px-3 py-3 border-t border-border">
+          <ShareButton />
+        </div>
+      )}
 
       {/* New island form */}
       <form onSubmit={handleCreate} className="px-3 py-3 border-t border-border">

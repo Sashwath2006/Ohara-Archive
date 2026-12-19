@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { UserButton } from "@clerk/nextjs";
 import { Badge } from "@/components/ui/badge";
 import { IslandSidebar } from "@/components/IslandSidebar";
 import { cn } from "@/lib/utils";
@@ -41,7 +42,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <NavLink href="/robin" active={pathname === "/robin"}>Robin Mode</NavLink>
           </div>
         </div>
-        <Badge variant="outline" className="font-mono text-xs">Gate 5</Badge>
+        <div className="flex items-center gap-3">
+          <Badge variant="outline" className="font-mono text-xs">Gate 6</Badge>
+          <UserButton />
+        </div>
       </nav>
 
       {/* Body: sidebar + content */}
