@@ -1,7 +1,7 @@
 # Ohara Archive — Implementation Plan
 
 > Living document. Updated after every completed milestone.
-> Last updated: 2026-12-20 · Gate 10 COMPLETE ✅
+> Last updated: 2026-12-20 · Gate 11 COMPLETE ✅
 
 ---
 
@@ -19,9 +19,9 @@
 
 ## Current Status
 
-**Phase:** 10 — Search & Filter + localhost:4000 fix (Gate 10 COMPLETE ✅)
-**Active gate:** Gate 10 ✅ — search/filter on sources, localhost:4000 fix in graph + robin pages  
-**Next gate:** Gate 11 — Deployment (Vercel + Railway + Neon + Upstash)
+**Phase:** 11 — Deployment (Gate 11 COMPLETE ✅)
+**Active gate:** Gate 11 ✅ — Vercel + Railway + Neon + Upstash deployment config  
+**Next gate:** Gate 12 — Production hardening / post-deploy monitoring
 
 ---
 
@@ -550,3 +550,17 @@ After every completed task or gate:
 - `test_list_sources_invalid_status_422`
 - `test_list_sources_invalid_source_type_422`
 - `test_list_sources_empty_q_returns_all`
+
+## Gate 11 — Deployment Config ✅
+
+| Artefact | Change | Notes |
+|---|---|---|
+| `apps/api/Dockerfile` | Copies `uv.lock`; `uv sync --frozen`; copies `migrations/` + `alembic.ini`; CMD runs `alembic upgrade head &&` before uvicorn | Reproducible builds + auto-schema on first deploy |
+| `railway.toml` | `startCommand` includes migration; documents Celery worker with all 7 queues; documents ChromaDB Railway service setup | 3-service Railway project |
+| `apps/web/vercel.json` | Added `NEXT_PUBLIC_API_URL` env placeholder | Frontend knows where the API lives |
+| `apps/api/src/ohara/core/celery.py` | Uncommented all 6 task includes; added all 6 queue routes; auto-detects `rediss://` for Upstash TLS SSL config | Tasks actually register on worker boot |
+| `migrations/versions/0001_initial_schema.py` | Full hand-written initial Alembic migration (10 tables, 6 enums) | Zero-migration first deploy to Neon |
+| `DEPLOY.md` | Step-by-step guide: Neon → Upstash → Clerk → Railway (3 services) → Vercel + troubleshooting table | |
+
+**Tests:** 18 new config-lint tests in `tests/test_gate11.py` — 137/137 total ✅  
+**Commit:** TBD

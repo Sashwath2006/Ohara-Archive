@@ -7,13 +7,33 @@ builder = "dockerfile"
 dockerfilePath = "apps/api/Dockerfile"
 
 [deploy]
-startCommand = "uv run uvicorn ohara.main:app --host 0.0.0.0 --port $PORT"
+# Runs Alembic migration then starts the API server.
+# railway.toml startCommand overrides Dockerfile CMD — both do migrations,
+# so whichever is active is safe.
+startCommand = "uv run alembic upgrade head && uv run uvicorn ohara.main:app --host 0.0.0.0 --port $PORT"
 healthcheckPath = "/health"
-healthcheckTimeout = 30
+healthcheckTimeout = 60
 restartPolicyType = "on_failure"
 restartPolicyMaxRetries = 3
 
-# ── Celery Worker (create a SECOND Railway service, same repo) ────────────
-# In the Railway dashboard: duplicate this service, rename to "worker",
-# override startCommand to:
-#   uv run celery -A ohara.core.celery:celery_app worker --loglevel=info -Q default,ingest,briefing,debate -c 2
+# ── Celery Worker (create a SECOND Railway service, same repo) ─────────────
+# In the Railway dashboard:
+#   1. Add new service → "Empty service"
+#   2. Connect same GitHub repo; set root directory to apps/api
+#   3. Set builder = Dockerfile (same apps/api/Dockerfile)
+#   4. Override startCommand to the line below (no migration needed in worker):
+#
+#   uv run celery -A ohara.core.celery:celery_app worker --loglevel=info -Q default,ingest,briefing,debate,graph,research,scroll -c 2
+#
+# ── ChromaDB (create a THIRD Railway service) ──────────────────────────────
+# In the Railway dashboard:
+#   1. Add new service → "Docker Image"
+#   2. Image: chromadb/chroma:latest
+#   3. Add a Volume: mount path = /chroma/chroma, size ≥ 1 GB
+#   4. Set env vars:
+#        IS_PERSISTENT=1
+#        ANONYMIZED_TELEMETRY=false
+#   5. The Railway-internal hostname (e.g. chromadb.railway.internal) becomes
+#      CHROMA_HOST in the API and Worker services.
+#        CHROMA_HOST=<service>.railway.internal
+#        CHROMA_PORT=8000

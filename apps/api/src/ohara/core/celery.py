@@ -11,11 +11,27 @@ celery_app = Celery(
     broker=settings.REDIS_URL,
     backend=settings.REDIS_URL,
     include=[
-        # Task modules registered here as we build them
-        # "ohara.tasks.ingest",
-        # "ohara.tasks.briefing",
-        # "ohara.tasks.debate",
+        "ohara.tasks.ingest",
+        "ohara.tasks.briefing",
+        "ohara.tasks.debate",
+        "ohara.tasks.graph",
+        "ohara.tasks.research",
+        "ohara.tasks.scroll",
     ],
+)
+
+_redis_url = settings.REDIS_URL
+
+# Upstash (and other TLS Redis providers) use rediss:// scheme.
+# Celery needs explicit SSL args when the scheme is rediss://.
+_use_ssl = _redis_url.startswith("rediss://")
+_ssl_kwargs: dict = (
+    {
+        "broker_use_ssl": {"ssl_cert_reqs": None},
+        "redis_backend_use_ssl": {"ssl_cert_reqs": None},
+    }
+    if _use_ssl
+    else {}
 )
 
 celery_app.conf.update(
@@ -24,14 +40,18 @@ celery_app.conf.update(
     result_serializer="json",
     timezone="UTC",
     enable_utc=True,
-    # Route heavy ingest tasks to a separate queue
+    # Route tasks to named queues
     task_routes={
         "ohara.tasks.ingest.*": {"queue": "ingest"},
         "ohara.tasks.briefing.*": {"queue": "briefing"},
         "ohara.tasks.debate.*": {"queue": "debate"},
+        "ohara.tasks.graph.*": {"queue": "graph"},
+        "ohara.tasks.research.*": {"queue": "research"},
+        "ohara.tasks.scroll.*": {"queue": "scroll"},
     },
     # Retry on connection failure at startup (for docker-compose race)
     broker_connection_retry_on_startup=True,
+    **_ssl_kwargs,
 )
 
 if __name__ == "__main__":
