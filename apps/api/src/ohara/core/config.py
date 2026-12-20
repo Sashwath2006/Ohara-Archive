@@ -19,10 +19,14 @@ class Settings(BaseSettings):
     DEBUG: bool = False
 
     # ── CORS ─────────────────────────────────────────────────────────────
+    # In production set as a JSON array string in env:
+    #   CORS_ORIGINS='["https://your-app.vercel.app","http://localhost:3000"]'
     CORS_ORIGINS: list[str] = [
         "http://localhost:3000",
         "http://127.0.0.1:3000",
     ]
+    # Optional single-URL shorthand — appended to CORS_ORIGINS at startup
+    FRONTEND_URL: str = ""
 
     # ── Mode (cloud | local) ─────────────────────────────────────────────
     OHARA_MODE: str = "cloud"  # "cloud" → OpenAI; "local" → Ollama

@@ -1,0 +1,19 @@
+# Railway deployment config — Ohara Archive API
+# Deploy this repo on Railway and set the root directory to apps/api
+# or use the monorepo service config in the Railway dashboard.
+
+[build]
+builder = "dockerfile"
+dockerfilePath = "apps/api/Dockerfile"
+
+[deploy]
+startCommand = "uv run uvicorn ohara.main:app --host 0.0.0.0 --port $PORT"
+healthcheckPath = "/health"
+healthcheckTimeout = 30
+restartPolicyType = "on_failure"
+restartPolicyMaxRetries = 3
+
+# ── Celery Worker (create a SECOND Railway service, same repo) ────────────
+# In the Railway dashboard: duplicate this service, rename to "worker",
+# override startCommand to:
+#   uv run celery -A ohara.core.celery:celery_app worker --loglevel=info -Q default,ingest,briefing,debate -c 2

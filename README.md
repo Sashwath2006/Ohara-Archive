@@ -29,6 +29,20 @@
 
 ---
 
+## 🚀 Deployment (Free Tier)
+
+| Layer | Service | Cost |
+|---|---|---|
+| Frontend | **Vercel** | Free |
+| API + Celery worker | **Railway** | $5/mo free credit |
+| PostgreSQL | **Neon** | Free 0.5 GB |
+| Redis | **Upstash** | Free 10K cmds/day |
+| ChromaDB | Railway volume | Shared with API credit |
+
+→ See **[docs/DEPLOY.md](docs/DEPLOY.md)** for the full step-by-step guide.
+
+---
+
 ## 🛠️ Tech Stack
 
 | Layer | Technology |
