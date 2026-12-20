@@ -6,10 +6,11 @@ import json
 import uuid
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ohara.core.limiter import limiter
 from ohara.core.config import settings
 from ohara.db.models import Conversation, Message
 from ohara.db.session import get_session
@@ -20,7 +21,9 @@ router = APIRouter(prefix="/api/islands/{island_id}", tags=["query"])
 
 
 @router.post("/query")
+@limiter.limit("20/minute")
 async def query_island(
+    request: Request,
     island_id: uuid.UUID,
     body: QueryRequest,
     session: AsyncSession = Depends(get_session),

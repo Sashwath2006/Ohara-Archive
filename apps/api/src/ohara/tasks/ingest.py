@@ -57,6 +57,8 @@ def _get_source(session: Session, source_id: str) -> dict | None:
     default_retry_delay=30,
     acks_late=True,
     queue="ingest",
+    soft_time_limit=300,   # 5 min — raises SoftTimeLimitExceeded for clean shutdown
+    time_limit=360,        # 6 min — hard kill
 )
 def ingest_source(self: Task, source_id: str) -> dict:
     """

@@ -42,6 +42,8 @@ def _get_session() -> Session:
     default_retry_delay=20,
     acks_late=True,
     queue="graph",
+    soft_time_limit=240,   # 4 min
+    time_limit=300,        # 5 min hard
 )
 def build_graph_task(self: Task, island_id: str) -> dict:
     """Build / refresh the knowledge graph for an island."""

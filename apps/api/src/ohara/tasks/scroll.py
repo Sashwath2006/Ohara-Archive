@@ -73,6 +73,8 @@ def _get_island_chunks(island_id: str, limit: int = 60) -> list[str]:
     default_retry_delay=20,
     acks_late=True,
     queue="briefing",
+    soft_time_limit=180,   # 3 min
+    time_limit=240,        # 4 min hard
 )
 def generate_scroll(self: Task, scroll_id: str, island_id: str) -> dict:
     """Generate and persist the island Scroll."""

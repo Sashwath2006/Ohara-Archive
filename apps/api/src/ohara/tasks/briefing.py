@@ -81,6 +81,8 @@ def _get_source_chunks(island_id: str, source_id: str, limit: int = 20) -> tuple
     default_retry_delay=20,
     acks_late=True,
     queue="briefing",
+    soft_time_limit=180,   # 3 min
+    time_limit=240,        # 4 min hard
 )
 def generate_briefing(self: Task, source_id: str, island_id: str) -> dict:
     """Generate and persist a briefing for one source."""

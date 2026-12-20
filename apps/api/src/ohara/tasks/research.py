@@ -65,6 +65,8 @@ def _append_event(session: Session, robin_id: str, event: dict) -> None:
     default_retry_delay=10,
     acks_late=True,
     queue="research",
+    soft_time_limit=300,   # 5 min — web search + LLM calls
+    time_limit=360,        # 6 min hard
 )
 def run_robin_research(self: Task, robin_id: str, island_id: str, topic: str) -> dict:
     """Run the Robin Mode autonomous research pipeline."""

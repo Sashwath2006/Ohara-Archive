@@ -19,6 +19,11 @@ def get_engine():
             settings.DATABASE_URL,
             echo=settings.DEBUG,
             pool_pre_ping=True,
+            # Neon serverless: keep pool small — connections are expensive.
+            # max_overflow allows bursts; pool_recycle drops idle connections after 5 min.
+            pool_size=5,
+            max_overflow=10,
+            pool_recycle=300,
         )
     return _engine
 

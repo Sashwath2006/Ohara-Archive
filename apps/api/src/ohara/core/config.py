@@ -74,6 +74,31 @@ class Settings(BaseSettings):
             raise ValueError("OHARA_MODE must be 'cloud' or 'local'")
         return v
 
+    @field_validator("CLERK_SECRET_KEY")
+    @classmethod
+    def validate_clerk_key(cls, v: str, info) -> str:
+        # Only required in cloud mode — local dev can omit it.
+        mode = (info.data or {}).get("OHARA_MODE", "cloud")
+        if mode == "cloud" and not v:
+            raise ValueError(
+                "CLERK_SECRET_KEY is required when OHARA_MODE=cloud. "
+                "Set it in your .env or Railway environment."
+            )
+        return v
+
+    @field_validator("OPENAI_API_KEY")
+    @classmethod
+    def validate_openai_key(cls, v: str, info) -> str:
+        # Only required in cloud mode — checked after OHARA_MODE is validated.
+        # Pydantic v2 validators receive a ValidationInfo object via `info`.
+        mode = (info.data or {}).get("OHARA_MODE", "cloud")
+        if mode == "cloud" and not v:
+            raise ValueError(
+                "OPENAI_API_KEY is required when OHARA_MODE=cloud. "
+                "Set it in your .env or Railway environment."
+            )
+        return v
+
 
 # Module-level singleton — import this everywhere
 settings = Settings()

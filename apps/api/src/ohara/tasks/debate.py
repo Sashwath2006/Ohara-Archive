@@ -128,6 +128,8 @@ def _load_scroll(session: Session, island_id: str) -> dict | None:
     default_retry_delay=30,
     acks_late=True,
     queue="debate",
+    soft_time_limit=480,   # 8 min — LLM + TTS audio generation
+    time_limit=600,        # 10 min hard
 )
 def generate_debate(self: Task, island_id: str) -> dict:
     """Generate script + TTS audio for one island debate."""

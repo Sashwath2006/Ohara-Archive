@@ -5,12 +5,13 @@ from __future__ import annotations
 import os
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ohara.core.limiter import limiter
 from ohara.db.models import Island
 from ohara.db.session import get_session
 
@@ -54,7 +55,9 @@ def _audio_url(debate_id: str, request_base: str) -> str:
 
 
 @router.post("/{island_id}/debate", status_code=202, response_model=DebateTriggerOut)
+@limiter.limit("5/minute")
 async def trigger_debate(
+    request: Request,
     island_id: str,
     session: AsyncSession = Depends(get_session),
 ):

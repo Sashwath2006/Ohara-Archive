@@ -16,6 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
+from ohara.core.limiter import limiter
 from ohara.db.models import Source, SourceStatus, SourceType
 from ohara.db.session import get_session, get_session_factory
 from ohara.schemas.source import SourceCreate, SourceOut, SourceStatusOut
@@ -36,7 +37,9 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     status_code=status.HTTP_202_ACCEPTED,
     summary="Upload a PDF file for ingest",
 )
+@limiter.limit("10/minute")
 async def upload_pdf(
+    request: Request,
     island_id: uuid.UUID,
     file: UploadFile = File(...),
     title: str = Form(default=""),
@@ -80,7 +83,9 @@ async def upload_pdf(
     status_code=status.HTTP_202_ACCEPTED,
     summary="Add a URL, YouTube video, or paste for ingest",
 )
+@limiter.limit("10/minute")
 async def create_source(
+    request: Request,
     island_id: uuid.UUID,
     body: SourceCreate,
     session: AsyncSession = Depends(get_session),

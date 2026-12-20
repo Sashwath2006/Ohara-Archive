@@ -19,9 +19,9 @@
 
 ## Current Status
 
-**Phase:** 11 — Deployment (Gate 11 COMPLETE ✅)
-**Active gate:** Gate 11 ✅ — Vercel + Railway + Neon + Upstash deployment config  
-**Next gate:** Gate 12 — Production hardening / post-deploy monitoring
+**Phase:** 12 — Production Hardening (Gate 12 COMPLETE ✅)
+**Active gate:** Gate 12 ✅ — Security headers, rate limiting, deep health, Celery timeouts, Neon pool tuning  
+**Next gate:** Gate 13 — TBD (monitoring / observability / performance)
 
 ---
 
@@ -563,4 +563,49 @@ After every completed task or gate:
 | `DEPLOY.md` | Step-by-step guide: Neon → Upstash → Clerk → Railway (3 services) → Vercel + troubleshooting table | |
 
 **Tests:** 18 new config-lint tests in `tests/test_gate11.py` — 137/137 total ✅  
+**Commit:** `1ddfd2b`
+
+## Gate 12 — Production Hardening ✅
+
+| Artefact | Change | Notes |
+|---|---|---|
+| `apps/api/src/ohara/middleware/__init__.py` | NEW — package init | - |
+| `apps/api/src/ohara/middleware/security.py` | NEW — `SecurityHeadersMiddleware` | HSTS (non-DEBUG only), X-Frame-Options: DENY, X-Content-Type-Options: nosniff, Referrer-Policy, X-XSS-Protection, Content-Security-Policy, Permissions-Policy |
+| `apps/api/src/ohara/middleware/request_id.py` | NEW — `RequestIDMiddleware` | Reads/generates UUID4 `X-Request-ID`, binds `request_id`+`method`+`path` to structlog contextvars per request |
+| `apps/api/src/ohara/core/limiter.py` | NEW — shared `slowapi.Limiter` | `key_func=get_remote_address`; default 60/minute; docs on heavy (10/min) + strict (5/min) limits |
+| `apps/api/src/ohara/main.py` | MODIFIED — middleware wired | `SecurityHeadersMiddleware`, `RequestIDMiddleware`, `SlowAPIMiddleware`; `app.state.limiter`; `RateLimitExceeded` handler |
+| `apps/api/src/ohara/routers/health.py` | MODIFIED — deep health | `GET /health` (liveness, fast) + `GET /health/deep` (readiness — pings DB/Redis/ChromaDB; per-service latency_ms; 503 on any failure) |
+| `apps/api/src/ohara/db/session.py` | MODIFIED — Neon pool | `pool_size=5, max_overflow=10, pool_recycle=300, pool_pre_ping=True` |
+| `apps/api/src/ohara/core/config.py` | MODIFIED — fail-fast validators | `validate_clerk_key` + `validate_openai_key` only raise when `OHARA_MODE=cloud`; `validate_mode` enforces cloud/local |
+| `apps/api/src/ohara/tasks/ingest.py` | MODIFIED — timeouts | `soft_time_limit=300, time_limit=360` |
+| `apps/api/src/ohara/tasks/briefing.py` | MODIFIED — timeouts | `soft_time_limit=180, time_limit=240` |
+| `apps/api/src/ohara/tasks/debate.py` | MODIFIED — timeouts | `soft_time_limit=480, time_limit=600` (longest — LLM + TTS stitch) |
+| `apps/api/src/ohara/tasks/graph.py` | MODIFIED — timeouts | `soft_time_limit=240, time_limit=300` |
+| `apps/api/src/ohara/tasks/research.py` | MODIFIED — timeouts | `soft_time_limit=300, time_limit=360` |
+| `apps/api/src/ohara/tasks/scroll.py` | MODIFIED — timeouts | `soft_time_limit=180, time_limit=240` |
+| `apps/api/src/ohara/routers/sources.py` | MODIFIED — rate limits | `@limiter.limit("10/minute")` on `/upload` and POST `/` |
+| `apps/api/src/ohara/routers/query.py` | MODIFIED — rate limits | `@limiter.limit("20/minute")` on `/query` |
+| `apps/api/src/ohara/routers/debate.py` | MODIFIED — rate limits | `@limiter.limit("5/minute")` on `POST /{island_id}/debate` |
+| `apps/api/tests/conftest.py` | NEW — test bootstrap | Sets `OHARA_MODE=local` env before Settings singleton loads; prevents validator errors in local runs |
+| `pyproject.toml` / `uv.lock` | MODIFIED — `slowapi` added | rate limiting library |
+
+### Rate limit tiers
+| Tier | Limit | Routes |
+|---|---|---|
+| Default | 60/min | All routes |
+| Heavy | 20/min | `POST /query` |
+| Ingest | 10/min | `POST /sources`, `POST /sources/upload` |
+| Strict | 5/min | `POST /debate` |
+
+### Celery timeout matrix
+| Task | soft | hard | Reason |
+|---|---|---|---|
+| ingest | 300 s | 360 s | Parse + chunk + embed large docs |
+| briefing | 180 s | 240 s | LLM summary over chunks |
+| debate | 480 s | 600 s | LLM dialogue + TTS stitch (longest) |
+| graph | 240 s | 300 s | NER + KG extraction |
+| research | 300 s | 360 s | Web search + LLM synthesis |
+| scroll | 180 s | 240 s | Short LLM briefing |
+
+**Tests:** 59 new Gate 12 tests in `tests/test_gate12.py` — 196/196 total ✅  
 **Commit:** TBD
