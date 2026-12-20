@@ -1,120 +1,377 @@
 # 🏛️ Ohara Archive
 
-> *"The scholars of Ohara were not criminals. They just wanted to know the truth."*
+> *"The scholars of Ohara were not criminals. They just wanted to know the truth."*  
 > — Nico Robin
 
-**Ohara Archive** is a local-first, source-grounded document intelligence system — a NotebookLM alternative themed around the destroyed library of Ohara from One Piece. Upload any document, website, or video; ask questions grounded entirely in your sources; generate podcast-style audio briefings; and build a living knowledge base that never hallucinates beyond what it has read.
+**Ohara Archive** is a local-first, source-grounded document intelligence system — a NotebookLM alternative themed around the Ohara library from One Piece. Upload PDFs, websites, or YouTube videos; chat with your sources; generate audio briefings; run dual-AI debates; and explore your knowledge as a visual graph.
 
 ---
 
-## ✨ What It Does
+## ✨ Features
 
 | Feature | Description |
 |---|---|
-| **Ask the Archive** | Grounded Q&A — every answer cites the exact source passage, nothing invented |
-| **Scholar's Briefing** | Auto-generated summary, key topics, and 5 suggested questions on upload |
-| **The Scroll** | Study tools: FAQ, glossary, timeline, key facts — all from your sources |
-| **Poneglyph Links** | Click any citation → jump to the exact passage in the original document |
-| **The Scholars Debate** | Two AI voices (Robin + Clover) debate your documents — a generated podcast episode |
-| **Knowledge Web** | Visual concept graph showing how ideas across your documents connect |
-| **Expedition Report** | One-click export of everything in a notebook as a clean markdown document |
-| **Islands** | Separate notebooks (called Islands) per topic — isolated, shareable, exportable |
+| **RAG Chat** | Grounded Q&A — every answer cites the exact source passage |
+| **Scholar's Briefing** | Auto-generated summary + 5 suggested questions on upload |
+| **Scholars Debate** | Robin vs Clover debate your documents as a podcast episode |
+| **Knowledge Web** | Visual concept graph — how ideas across your sources connect |
+| **Robin Mode** | Autonomous web research — fetches and ingests sources on its own |
+| **Island Sharing** | Share a read-only island via a one-time link (7-day expiry) |
 
 ---
 
-## 🗺️ Source Types Supported
+## 🗺️ Source Types
 
-- 📄 PDF (text-layer and scanned via OCR)
-- 🌐 URL / website
-- 🎥 YouTube video (via transcript)
-- 📝 Plain text / Markdown / `.docx` / `.pptx`
-- 🔗 Google Docs / Notion (import)
-- 📋 Direct paste
+- 📄 **PDF** — text-layer and scanned (PyMuPDF)
+- 🌐 **URL / website** — Trafilatura extraction
+- 🎥 **YouTube** — via transcript API
+- 📝 **Plain text / Markdown**
 
 ---
 
-## 🛠️ Tech Stack (Recommended)
+## 🛠️ Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 15 (App Router) + Tailwind CSS + shadcn/ui |
-| Backend | FastAPI (Python 3.11) |
-| Vector Database | ChromaDB (local) → Qdrant Cloud (production) |
-| Embeddings | `text-embedding-3-small` (OpenAI) / `mxbai-embed-large` (Ollama, local) |
-| Reranker | `bge-reranker-v2-m3` (local) / Cohere Rerank v3.5 (production) |
-| LLM | `gpt-4o-mini` (routine) + `gpt-4o` (Scholars Debate, deep research) |
-| TTS | OpenAI `tts-1` / ElevenLabs (character voices) |
-| OCR | PyMuPDF → Mistral OCR fallback (scanned PDFs) |
-| Queue | Celery + Redis (async ingest) |
-| Auth | Clerk |
-| Storage | Local filesystem → AWS S3 + CloudFront (production) |
-| Database | PostgreSQL via Supabase (users, islands, source metadata) |
+| Frontend | Next.js 16 (App Router) + Tailwind CSS + shadcn/ui |
+| Backend | FastAPI (Python 3.11) · uv · structlog |
+| Auth | Clerk (JWT via JWKS) |
+| Vector DB | ChromaDB (cosine distance) |
+| Task queue | Celery + Redis |
+| Metadata DB | PostgreSQL 16 · SQLAlchemy (async) · Alembic |
+| LLM | `gpt-4o-mini` (routine) / `gpt-4o` (debate, research) |
+| TTS | OpenAI `tts-1` |
+| Research | Tavily Search API |
+
+---
+
+## 📋 Prerequisites
+
+| Tool | Version | Install |
+|---|---|---|
+| Docker + Docker Compose | v24+ | https://docs.docker.com/get-docker/ |
+| Node.js | 20+ | https://nodejs.org |
+| Python | 3.11+ | https://python.org |
+| `uv` (Python package manager) | latest | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+
+> **API keys you need before starting:**
+> - **OpenAI** — https://platform.openai.com/api-keys
+> - **Clerk** — https://clerk.com (free tier works)
+> - **Tavily** *(optional — only for Robin Mode)* — https://tavily.com
+
+---
+
+## 🚀 Quick Start (Docker Compose — recommended)
+
+This runs everything — Postgres, Redis, ChromaDB, the API, the Celery worker, and the Next.js frontend — in one command.
+
+### 1. Clone & enter the project
+
+```bash
+git clone <your-repo-url> ohara-archive
+cd ohara-archive
+```
+
+### 2. Create the root `.env` file
+
+```bash
+cp .env.example .env
+```
+
+Open `.env` and fill in your keys:
+
+```env
+# OpenAI
+OPENAI_API_KEY=sk-...
+
+# Clerk (from https://dashboard.clerk.com → your app → API Keys)
+CLERK_SECRET_KEY=sk_live_...
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_live_...
+
+# Tavily (optional — for Robin Mode autonomous research)
+TAVILY_API_KEY=tvly-...
+
+# Mode: "cloud" uses OpenAI; "local" uses Ollama (advanced)
+OHARA_MODE=cloud
+```
+
+### 3. Create the frontend `.env.local`
+
+```bash
+cp apps/web/.env.local.example apps/web/.env.local
+```
+
+Fill in:
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost:8080
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_live_...
+
+# Clerk routing (required for sign-in/sign-up redirects)
+NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in
+NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up
+NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL=/upload
+NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL=/upload
+```
+
+### 4. Build and start
+
+```bash
+docker compose up --build
+```
+
+First build takes ~3–5 minutes (downloads dependencies). Subsequent starts are fast.
+
+### 5. Run database migrations
+
+In a **new terminal** (while containers are running):
+
+```bash
+docker compose exec api uv run alembic upgrade head
+```
+
+### 6. Open the app
+
+| URL | What |
+|---|---|
+| http://localhost:3000 | Frontend (Next.js) |
+| http://localhost:8080/docs | API Swagger UI |
+| http://localhost:8080/health | API health check |
+
+---
+
+## 🛠️ Local Development (without Docker)
+
+Prefer faster hot-reloads and direct access to logs? Run each service manually.
+
+### Services (still need Docker for these)
+
+```bash
+# Start only the backing services
+docker compose up redis chromadb postgres -d
+```
+
+### Backend — FastAPI
+
+```bash
+cd apps/api
+
+# Install dependencies
+uv sync --all-extras
+
+# Copy and edit the env file
+cp .env.example .env
+# → fill in OPENAI_API_KEY, CLERK_SECRET_KEY, DATABASE_URL, REDIS_URL, etc.
+
+# Run migrations
+uv run alembic upgrade head
+
+# Start the API server (hot-reload)
+uv run uvicorn ohara.main:app --host 0.0.0.0 --port 8080 --reload
+```
+
+### Celery Worker
+
+```bash
+cd apps/api
+uv run celery -A ohara.core.celery:celery_app worker \
+  --loglevel=info \
+  -Q default,ingest,briefing,debate \
+  -c 4
+```
+
+### Frontend — Next.js
+
+```bash
+cd apps/web
+
+# Install dependencies
+npm install
+
+# Copy and edit the env file
+cp .env.local.example .env.local
+# → fill in NEXT_PUBLIC_API_URL, NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, etc.
+
+# Start dev server (hot-reload)
+npm run dev
+```
+
+Frontend runs at http://localhost:3000, API at http://localhost:8080.
+
+---
+
+## 🔑 Environment Variables Reference
+
+### `apps/api/.env`
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `OPENAI_API_KEY` | ✅ | — | OpenAI API key |
+| `CLERK_SECRET_KEY` | ✅ | — | Clerk backend secret |
+| `DATABASE_URL` | ✅ | — | PostgreSQL async URL (`postgresql+asyncpg://...`) |
+| `REDIS_URL` | ✅ | `redis://localhost:6379/0` | Redis broker URL |
+| `CHROMA_HOST` | ✅ | `localhost` | ChromaDB host |
+| `CHROMA_PORT` | ✅ | `8000` | ChromaDB port |
+| `OHARA_MODE` | ✅ | `cloud` | `cloud` = OpenAI · `local` = Ollama |
+| `TAVILY_API_KEY` | ⚠️ | — | Tavily key — required for Robin Mode |
+| `DEBUG` | ➖ | `false` | Enable verbose structlog output |
+
+### `apps/web/.env.local`
+
+| Variable | Required | Description |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | ✅ | Backend base URL (e.g. `http://localhost:8080`) |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | ✅ | Clerk frontend key (`pk_live_...`) |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_URL` | ✅ | `/sign-in` |
+| `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | ✅ | `/sign-up` |
+| `NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL` | ✅ | `/upload` |
+| `NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL` | ✅ | `/upload` |
+
+---
+
+## 🗄️ Database Migrations (Alembic)
+
+Migrations live in `apps/api/migrations/`.
+
+```bash
+cd apps/api
+
+# Apply all pending migrations
+uv run alembic upgrade head
+
+# Generate a new migration after changing models.py
+uv run alembic revision --autogenerate -m "describe your change"
+
+# Roll back one migration
+uv run alembic downgrade -1
+
+# Show current migration state
+uv run alembic current
+```
+
+---
+
+## 🧪 Running Tests
+
+### Backend (pytest)
+
+```bash
+cd apps/api
+uv run pytest tests/ -v
+```
+
+All 88 tests should pass. The suite uses an in-memory SQLite DB — no live services needed.
+
+```bash
+# With coverage
+uv run pytest tests/ -v --tb=short
+
+# Single gate
+uv run pytest tests/test_gate7.py -v
+```
+
+### Frontend (TypeScript check)
+
+```bash
+cd apps/web
+npx tsc --noEmit
+```
+
+### Linting
+
+```bash
+# Backend
+cd apps/api && uv run ruff check --fix .
+
+# Frontend
+cd apps/web && npm run lint
+```
+
+---
+
+## 📁 Project Structure
+
+```
+ohara-archive/
+├── apps/
+│   ├── api/                        FastAPI backend (Python 3.11)
+│   │   ├── src/ohara/
+│   │   │   ├── core/               Config, auth (Clerk JWKS), Celery app
+│   │   │   ├── db/                 SQLAlchemy models + async session
+│   │   │   ├── routers/            FastAPI routers (islands, sources, query,
+│   │   │   │                       share, debate, graph, scholar, robin)
+│   │   │   ├── schemas/            Pydantic v2 schemas
+│   │   │   ├── services/           Ingest, embedding, RAG, TTS, research
+│   │   │   └── tasks/              Celery task definitions
+│   │   ├── migrations/             Alembic async migrations
+│   │   ├── tests/                  Pytest test suite (88 tests, Gates 0–7)
+│   │   └── pyproject.toml
+│   │
+│   └── web/                        Next.js 16 frontend
+│       ├── src/app/
+│       │   ├── (app)/              Auth-gated app shell (layout + routes)
+│       │   │   ├── upload/         Island creation + source ingest
+│       │   │   ├── chat/           RAG chat interface
+│       │   │   ├── briefing/       Audio briefing player
+│       │   │   ├── debate/         Scholars Debate audio player
+│       │   │   ├── graph/          Knowledge Web (interactive graph)
+│       │   │   └── robin/          Robin Mode research UI
+│       │   ├── sign-in/            Clerk SignIn page
+│       │   ├── sign-up/            Clerk SignUp page
+│       │   ├── shared/[token]/     Public read-only island share page
+│       │   └── page.tsx            Landing page
+│       ├── src/components/         shadcn/ui components + custom
+│       └── src/lib/                API client, utils
+│
+├── docs/
+│   ├── PLAN.md                     Gate-by-gate implementation plan
+│   ├── ARCHITECTURE.md             System design decisions
+│   └── PRODUCT.md                  Product vision and user stories
+│
+└── docker-compose.yml              Full-stack local orchestration
+```
 
 ---
 
 ## 🏴‍☠️ Terminology
 
-| Ohara Term | Real meaning |
+| Ohara Term | Real Meaning |
 |---|---|
-| **Island** | A notebook / collection of related sources |
+| **Island** | A notebook — a collection of related sources |
 | **Scholar** | An AI agent (summarizer, fact-checker, connector) |
 | **Poneglyph** | A pinned / starred source — always retrieved first |
-| **The Void** | A detected knowledge gap — what your archive doesn't know |
-| **Robin Mode** | Autonomous web research — fetches and ingests sources on its own |
+| **Robin Mode** | Autonomous web research via Tavily |
 | **Scholars Debate** | Dual-voice AI podcast generated from your sources |
-| **Buster Call** | Low-confidence answer flag — treat with caution |
+| **Buster Call** | A low-confidence answer — treat with caution |
+| **The Void** | A detected knowledge gap — what your archive doesn't know |
 
 ---
 
-## 📁 Repository Layout (planned)
+## 🔧 Troubleshooting
 
-```
-ohara-archive/
-  apps/
-    web/              Next.js frontend
-    api/              FastAPI backend
-  packages/
-    core/             Chunking, embedding, retrieval, reranking (pure Python)
-    tts/              Scholars Debate audio pipeline
-    ingest/           Source adapters: PDF, URL, YouTube, paste
-  docs/
-    PRODUCT.md        Product vision, user stories, roadmap
-    ARCHITECTURE.md   System design, component breakdown, model decisions
-    KPIs.md           Success metrics and performance targets
-  infra/
-    docker-compose.yml  Local full-stack setup
-    railway.toml        Production deployment config
-```
+**`alembic upgrade head` fails with connection refused**  
+→ Make sure Postgres is running: `docker compose up postgres -d`
 
----
+**Celery tasks hang (briefing/debate never complete)**  
+→ Check the worker logs: `docker compose logs worker -f`  
+→ Confirm `REDIS_URL` and `OPENAI_API_KEY` are set correctly
 
-## 🗓️ Roadmap
+**Clerk sign-in redirects to a blank page**  
+→ Verify all 4 `NEXT_PUBLIC_CLERK_*` URL vars are set in `apps/web/.env.local`  
+→ Restart the Next.js dev server after changing `.env.local`
 
-| Phase | Scope | Target |
-|---|---|---|
-| **1 — The Archive Core** | Ingest + embed + grounded Q&A + basic UI | Week 1–2 |
-| **2 — Scholar's Toolkit** | Briefing, Scroll, Poneglyph links, export | Week 3 |
-| **3 — The Scholars Debate** | Audio pipeline: script → TTS → player | Week 4 |
-| **4 — Knowledge Web** | Mind map, timeline, Robin Mode | Week 5 |
-| **5 — Multi-user & Islands** | Auth, sharing, S3, Qdrant migration | Week 6 |
+**ChromaDB connection refused**  
+→ `docker compose up chromadb -d` — it takes ~5 seconds to become ready
+
+**`uv sync` fails on Apple Silicon**  
+→ Some packages need Rosetta: `softwareupdate --install-rosetta` then retry
 
 ---
 
-## 📄 Documentation
-
-- [`docs/PRODUCT.md`](docs/PRODUCT.md) — Product vision, feature breakdown, user stories
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — System design and model decisions
-- [`docs/KPIs.md`](docs/KPIs.md) — KPIs, target metrics, and success criteria
-
----
-
-## Author
-
-Sashwath — B.Tech Artificial Intelligence and Data Science, Sri Ramakrishna Engineering College, Coimbatore.
-Straw Hat Pirates fan. Builder of things. 🏴‍☠️
-
----
-
-## Licence
+## 📄 Licence
 
 Apache License 2.0
+
+---
+
+*Built by Sashwath — B.Tech AI & Data Science, Sri Ramakrishna Engineering College. 🏴‍☠️*
