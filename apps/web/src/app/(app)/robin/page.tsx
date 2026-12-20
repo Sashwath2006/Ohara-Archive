@@ -28,13 +28,13 @@ interface RobinRun {
 
 // ── API ───────────────────────────────────────────────────────────────────────
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+import { API_BASE } from "@/lib/api";
 
 async function triggerRobin(
   islandId: string,
   topic: string,
 ): Promise<{ robin_id: string; task_id: string }> {
-  const r = await fetch(`${API}/api/islands/${islandId}/robin`, {
+  const r = await fetch(`${API_BASE}/api/islands/${islandId}/robin`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ topic }),
@@ -47,13 +47,13 @@ async function fetchRobinRun(
   islandId: string,
   robinId: string,
 ): Promise<RobinRun> {
-  const r = await fetch(`${API}/api/islands/${islandId}/robin/${robinId}`);
+  const r = await fetch(`${API_BASE}/api/islands/${islandId}/robin/${robinId}`);
   if (!r.ok) throw new Error(await r.text());
   return r.json();
 }
 
 async function fetchRobinList(islandId: string): Promise<RobinRun[]> {
-  const r = await fetch(`${API}/api/islands/${islandId}/robin`);
+  const r = await fetch(`${API_BASE}/api/islands/${islandId}/robin`);
   if (!r.ok) return [];
   return r.json();
 }

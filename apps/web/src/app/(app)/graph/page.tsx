@@ -34,10 +34,10 @@ type LayoutNode = GraphNode & { x: number; y: number };
 
 // ── API ───────────────────────────────────────────────────────────────────────
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+import { API_BASE } from "@/lib/api";
 
 async function triggerGraph(islandId: string): Promise<{ task_id: string }> {
-  const r = await fetch(`${API}/api/islands/${islandId}/graph`, {
+  const r = await fetch(`${API_BASE}/api/islands/${islandId}/graph`, {
     method: "POST",
   });
   if (!r.ok) throw new Error(await r.text());
@@ -45,7 +45,7 @@ async function triggerGraph(islandId: string): Promise<{ task_id: string }> {
 }
 
 async function fetchGraph(islandId: string): Promise<KnowledgeGraph> {
-  const r = await fetch(`${API}/api/islands/${islandId}/graph`);
+  const r = await fetch(`${API_BASE}/api/islands/${islandId}/graph`);
   if (!r.ok) throw new Error(await r.text());
   return r.json();
 }

@@ -12,7 +12,7 @@ from pathlib import Path
 import aiofiles
 import structlog
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
@@ -126,13 +126,30 @@ async def create_source(
 @router.get("", response_model=list[SourceOut])
 async def list_sources(
     island_id: uuid.UUID,
+    q: str | None = None,
+    status: SourceStatus | None = None,
+    source_type: SourceType | None = None,
     session: AsyncSession = Depends(get_session),
 ):
-    result = await session.execute(
+    """List sources for an island with optional search + filter.
+
+    Query params:
+    - ``q``: case-insensitive substring match on ``title``
+    - ``status``: filter by exact ``SourceStatus`` value
+    - ``source_type``: filter by exact ``SourceType`` value
+    """
+    stmt = (
         select(Source)
         .where(Source.island_id == island_id)
-        .order_by(Source.created_at.desc())
     )
+    if q:
+        stmt = stmt.where(func.lower(Source.title).contains(func.lower(q)))
+    if status is not None:
+        stmt = stmt.where(Source.status == status)
+    if source_type is not None:
+        stmt = stmt.where(Source.source_type == source_type)
+    stmt = stmt.order_by(Source.created_at.desc())
+    result = await session.execute(stmt)
     return result.scalars().all()
 
 

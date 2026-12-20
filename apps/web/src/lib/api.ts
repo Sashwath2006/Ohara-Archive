@@ -145,8 +145,17 @@ export const getSourceStatus = (
     `/api/islands/${islandId}/sources/${sourceId}/status`,
   );
 
-export const listSources = (islandId: string): Promise<Source[]> =>
-  req<Source[]>("GET", `/api/islands/${islandId}/sources`);
+export const listSources = (
+  islandId: string,
+  params?: { q?: string; status?: string; source_type?: string },
+): Promise<Source[]> => {
+  const qs = new URLSearchParams();
+  if (params?.q) qs.set("q", params.q);
+  if (params?.status) qs.set("status", params.status);
+  if (params?.source_type) qs.set("source_type", params.source_type);
+  const query = qs.toString() ? `?${qs.toString()}` : "";
+  return req<Source[]>("GET", `/api/islands/${islandId}/sources${query}`);
+};
 
 export const deleteSource = (islandId: string, sourceId: string): Promise<void> =>
   fetch(`${API_BASE}/api/islands/${islandId}/sources/${sourceId}`, {

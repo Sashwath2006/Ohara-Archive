@@ -3,7 +3,7 @@
 import * as React from "react";
 import {
   Upload, Link2, FileText, CheckCircle2, AlertCircle,
-  Loader2, Clock, Trash2, ArrowRight, PlusCircle, RotateCcw,
+  Loader2, Clock, Trash2, ArrowRight, PlusCircle, RotateCcw, Search, X,
 } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -170,6 +170,11 @@ export default function UploadPage() {
   const [deleting, setDeleting] = React.useState<Set<string>>(new Set());
   const [retrying, setRetrying] = React.useState<Set<string>>(new Set());
   const [docBusy, setDocBusy] = React.useState(false);
+
+  // ── Search + filter state ─────────────────────────────────────────────────
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState<Source["status"] | "">("");
+  const [typeFilter, setTypeFilter] = React.useState<Source["source_type"] | "">("");
 
   // Active SSE streams: source_id → cleanup fn
   const streamsRef = React.useRef<Map<string, () => void>>(new Map());
@@ -346,6 +351,17 @@ export default function UploadPage() {
 
   const noIsland = !islandId;
 
+  // ── Derived filtered list ─────────────────────────────────────────────────
+  const filteredSources = React.useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return sources.filter((s) => {
+      if (q && !s.title.toLowerCase().includes(q)) return false;
+      if (statusFilter && s.status !== statusFilter) return false;
+      if (typeFilter && s.source_type !== typeFilter) return false;
+      return true;
+    });
+  }, [sources, searchQuery, statusFilter, typeFilter]);
+
   return (
     <div className="flex flex-col h-full overflow-hidden">
       {/* Page header */}
@@ -485,6 +501,73 @@ export default function UploadPage() {
                 <h2 className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-3">
                   Sources ({sources.length})
                 </h2>
+
+                {/* Search + filter toolbar */}
+                <div className="flex flex-wrap items-center gap-2 mb-3">
+                  {/* Search input */}
+                  <div className="relative flex-1 min-w-[180px]">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder="Search by title…"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full pl-8 pr-7 py-1.5 text-sm border border-border rounded-md bg-transparent focus:outline-none focus:ring-1 focus:ring-[oklch(0.55_0.15_180)]"
+                    />
+                    {searchQuery && (
+                      <button
+                        onClick={() => setSearchQuery("")}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Status filter */}
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value as Source["status"] | "")}
+                    className="text-sm border border-border rounded-md px-2.5 py-1.5 bg-transparent focus:outline-none focus:ring-1 focus:ring-[oklch(0.55_0.15_180)] text-muted-foreground"
+                  >
+                    <option value="">All statuses</option>
+                    <option value="pending">Queued</option>
+                    <option value="processing">Processing</option>
+                    <option value="complete">Ready</option>
+                    <option value="error">Error</option>
+                  </select>
+
+                  {/* Type filter */}
+                  <select
+                    value={typeFilter}
+                    onChange={(e) => setTypeFilter(e.target.value as Source["source_type"] | "")}
+                    className="text-sm border border-border rounded-md px-2.5 py-1.5 bg-transparent focus:outline-none focus:ring-1 focus:ring-[oklch(0.55_0.15_180)] text-muted-foreground"
+                  >
+                    <option value="">All types</option>
+                    <option value="pdf">PDF</option>
+                    <option value="url">URL</option>
+                    <option value="paste">Paste</option>
+                    <option value="docx">DOCX</option>
+                    <option value="pptx">PPTX</option>
+                  </select>
+
+                  {/* Active filter count + clear all */}
+                  {(searchQuery || statusFilter || typeFilter) && (
+                    <button
+                      onClick={() => { setSearchQuery(""); setStatusFilter(""); setTypeFilter(""); }}
+                      className="text-xs text-[oklch(0.55_0.15_180)] hover:underline flex items-center gap-1"
+                    >
+                      <X className="w-3 h-3" />
+                      Clear filters
+                      {filteredSources.length !== sources.length && (
+                        <span className="text-muted-foreground">
+                          ({filteredSources.length}/{sources.length})
+                        </span>
+                      )}
+                    </button>
+                  )}
+                </div>
+
                 <div className="rounded-lg border border-border overflow-hidden">
                   <table className="w-full text-sm">
                     <thead>
@@ -497,7 +580,13 @@ export default function UploadPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {sources.map((src, i) => (
+                      {filteredSources.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                            No sources match your filters.
+                          </td>
+                        </tr>
+                      ) : filteredSources.map((src, i) => (
                         <tr
                           key={src.id}
                           className={cn(

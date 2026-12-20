@@ -1,7 +1,7 @@
 # Ohara Archive — Implementation Plan
 
 > Living document. Updated after every completed milestone.
-> Last updated: 2026-12-20 · Gate 9 COMPLETE ✅
+> Last updated: 2026-12-20 · Gate 10 COMPLETE ✅
 
 ---
 
@@ -19,9 +19,9 @@
 
 ## Current Status
 
-**Phase:** 9 — Document Adapters + Retry + Briefing Chips (Gate 9 COMPLETE ✅)
-**Active gate:** Gate 9 ✅ — DOCX/PPTX ingest, retry endpoint, briefing question chips  
-**Next gate:** Gate 10 — TBD
+**Phase:** 10 — Search & Filter + localhost:4000 fix (Gate 10 COMPLETE ✅)
+**Active gate:** Gate 10 ✅ — search/filter on sources, localhost:4000 fix in graph + robin pages  
+**Next gate:** Gate 11 — Deployment (Vercel + Railway + Neon + Upstash)
 
 ---
 
@@ -520,3 +520,33 @@ After every completed task or gate:
 4. Add any bugs/fixes to the Errors & Fixes Log
 5. Commit: `docs: update PLAN.md — Gate N complete`
 
+
+---
+
+## Gate 10 — Search & Filter + URL Bug Fixes ✅
+
+**Commit:** TBD (after this commit)  
+**Tests:** 10 new tests → 119/119 total
+
+### Features shipped
+
+| Area | Change |
+|---|---|
+| `GET /api/islands/{id}/sources` | Added `q` (title search, case-insensitive), `status`, `source_type` query params; 422 on invalid enum values |
+| `apps/web/src/lib/api.ts` | `listSources()` now accepts `{ q?, status?, source_type? }` params |
+| Upload page | Search bar (title substring) + status dropdown + type dropdown; "Clear filters" button with count badge; "No sources match your filters" empty state |
+| `graph/page.tsx` | Fixed hardcoded `localhost:4000` → `API_BASE` from `@/lib/api` |
+| `robin/page.tsx` | Fixed hardcoded `localhost:4000` → `API_BASE` from `@/lib/api` |
+
+### Tests added (`test_gate10.py`)
+
+- `test_list_sources_no_filter_returns_all`
+- `test_list_sources_q_matches_title`
+- `test_list_sources_q_case_insensitive`
+- `test_list_sources_q_no_match_returns_empty`
+- `test_list_sources_status_filter`
+- `test_list_sources_source_type_filter`
+- `test_list_sources_combined_filters`
+- `test_list_sources_invalid_status_422`
+- `test_list_sources_invalid_source_type_422`
+- `test_list_sources_empty_q_returns_all`
