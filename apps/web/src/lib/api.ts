@@ -148,6 +148,46 @@ export const getSourceStatus = (
 export const listSources = (islandId: string): Promise<Source[]> =>
   req<Source[]>("GET", `/api/v1/islands/${islandId}/sources`);
 
+export const deleteSource = (islandId: string, sourceId: string): Promise<void> =>
+  fetch(`${API_BASE}/api/v1/islands/${islandId}/sources/${sourceId}`, {
+    method: "DELETE",
+  }).then((res) => {
+    if (!res.ok && res.status !== 204) throw new Error(`${res.status}`);
+  });
+
+/**
+ * Open an SSE stream that delivers status ticks until the source reaches
+ * a terminal state (complete | error). Returns a cleanup function.
+ */
+export function watchSourceStatus(
+  islandId: string,
+  sourceId: string,
+  onUpdate: (update: StatusOut) => void,
+): () => void {
+  const url = `${API_BASE}/api/v1/islands/${islandId}/sources/${sourceId}/status/stream`;
+  const es = new EventSource(url);
+
+  es.onmessage = (e: MessageEvent<string>) => {
+    try {
+      const data = JSON.parse(e.data) as StatusOut & { error?: string };
+      if ("error" in data) {
+        es.close();
+        return;
+      }
+      onUpdate({ source_id: sourceId, status: data.status, error_message: data.error_message });
+      if (data.status === "complete" || data.status === "error") {
+        es.close();
+      }
+    } catch {
+      /* ignore malformed frame */
+    }
+  };
+
+  es.onerror = () => es.close();
+
+  return () => es.close();
+}
+
 // ── Scholar — Briefings ───────────────────────────────────────────────────────
 
 export const triggerBriefing = (

@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 import os
 import uuid
+from collections.abc import AsyncGenerator
 from pathlib import Path
 
 import aiofiles
 import structlog
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sse_starlette.sse import EventSourceResponse
 
 from ohara.db.models import Source, SourceStatus, SourceType
-from ohara.db.session import get_session
+from ohara.db.session import get_session, get_session_factory
 from ohara.schemas.source import SourceCreate, SourceOut, SourceStatusOut
 from ohara.tasks.ingest import ingest_source
 
@@ -161,3 +165,51 @@ async def delete_source(
         log.warning("source.chroma_delete_failed", error=str(exc))
     await session.delete(source)
     await session.commit()
+
+
+# ── SSE status stream ──────────────────────────────────────────────────────────
+
+@router.get("/{source_id}/status/stream")
+async def stream_source_status(
+    island_id: uuid.UUID,
+    source_id: uuid.UUID,
+    request: Request,
+) -> EventSourceResponse:
+    """SSE: stream status ticks until the source reaches a terminal state.
+
+    Yields JSON events: ``{"status": "...", "error_message": null | "..."}``
+    Closes automatically on ``complete`` or ``error``.
+    """
+
+    async def event_gen() -> AsyncGenerator:
+        factory = get_session_factory()
+        while True:
+            if await request.is_disconnected():
+                log.debug("source.status_stream.disconnected", source_id=str(source_id))
+                break
+
+            async with factory() as sess:
+                source = await sess.get(Source, source_id)
+
+            if not source or source.island_id != island_id:
+                yield {"data": json.dumps({"error": "not_found"})}
+                break
+
+            payload = {
+                "source_id": str(source.id),
+                "status": source.status.value,
+                "error_message": source.error_message,
+            }
+            yield {"data": json.dumps(payload)}
+
+            if source.status in {SourceStatus.complete, SourceStatus.error}:
+                log.debug(
+                    "source.status_stream.terminal",
+                    source_id=str(source_id),
+                    status=source.status.value,
+                )
+                break
+
+            await asyncio.sleep(1)
+
+    return EventSourceResponse(event_gen())

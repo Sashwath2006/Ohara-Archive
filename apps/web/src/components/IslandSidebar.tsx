@@ -79,7 +79,19 @@ export function IslandSidebar({ selectedId, onSelect }: Props) {
             <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
           </div>
         ) : islands.length === 0 ? (
-          <p className="text-xs text-muted-foreground px-4 py-3">No islands yet.</p>
+          <div className="flex flex-col items-center justify-center gap-3 px-4 py-8 text-center">
+            <div className="w-10 h-10 rounded-xl bg-[oklch(0.55_0.15_180)]/10 flex items-center justify-center">
+              <BookOpen className="w-5 h-5 text-[oklch(0.55_0.15_180)]" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-foreground">No islands yet</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                Create your first island below to start building a knowledge base.
+              </p>
+            </div>
+            {/* Arrow pointing to the form */}
+            <span className="text-[10px] text-muted-foreground animate-bounce">↓</span>
+          </div>
         ) : (
           islands.map((island) => (
             <button

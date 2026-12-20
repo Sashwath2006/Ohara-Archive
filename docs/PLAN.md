@@ -21,7 +21,31 @@
 
 **Phase:** 7 — Polish & Production Readiness (Gate 7 COMPLETE ✅)
 **Active gate:** Gate 7 ✅ — Sign-in/up pages, island ownership, landing page, Alembic, error boundaries, Docker Compose  
-**Next gate:** Gate 8 — (TBD)
+**Next gate:** Gate 9 — (TBD)
+
+---
+
+## Gate 8 — SSE Status Stream + Delete + Empty States ✅ COMPLETE
+
+**Commit:** (pending)
+**Tests:** 97/97 passing (9 new Gate 8 tests)
+
+### Deliverables
+| # | Deliverable | Status |
+|---|---|---|
+| 1 | SSE `GET /{source_id}/status/stream` endpoint in `sources.py` | ✅ |
+| 2 | `deleteSource` + `watchSourceStatus` in `apps/web/src/lib/api.ts` | ✅ |
+| 3 | Delete button + SSE-driven live status in `upload/page.tsx` | ✅ |
+| 4 | Empty state for no-islands in `IslandSidebar.tsx` | ✅ |
+| 5 | Gate 8 badge in `layout.tsx` | ✅ |
+| 6 | `test_gate8.py` — 9 tests (delete 204/404, list empty/multi, SSE complete/error/not_found, islands empty) | ✅ |
+| 7 | `sse-starlette>=2.1.0` confirmed in `pyproject.toml` | ✅ |
+
+### Architecture Decisions
+- **SSE over polling**: Replaced 2-second interval polling with `EventSourceResponse` stream from `GET /api/islands/{island_id}/sources/{source_id}/status/stream`; closes automatically on terminal state (`complete` / `error`)
+- **`get_session_factory` for SSE**: SSE generator creates its own session per poll tick (can't hold open session across `asyncio.sleep`) — requires factory, not DI-injected `get_session`
+- **ChromaDB cleanup on delete**: `DELETE /{source_id}` removes DB row and calls `vs.delete_source()` — ChromaDB failures are logged as warnings, not 500s
+- **Empty states**: "No documents yet" CTA in upload page; animated empty-island state in sidebar
 
 **Gate 6 fully delivered (backend + frontend):**
 

@@ -1,7 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Upload, Link2, FileText, CheckCircle2, AlertCircle, Loader2, Clock } from "lucide-react";
+import {
+  Upload, Link2, FileText, CheckCircle2, AlertCircle,
+  Loader2, Clock, Trash2, ArrowRight, PlusCircle,
+} from "lucide-react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +17,8 @@ import {
   ingestUrl,
   ingestPaste,
   listSources,
-  getSourceStatus,
+  deleteSource,
+  watchSourceStatus,
   type Source,
 } from "@/lib/api";
 
@@ -76,6 +81,68 @@ function DropZone({ onFiles }: { onFiles: (files: FileList) => void }) {
   );
 }
 
+// ── No-island onboarding state ────────────────────────────────────────────────
+
+function NoIslandState() {
+  return (
+    <div className="flex flex-col items-center justify-center py-20 text-center gap-6">
+      <div className="w-16 h-16 rounded-2xl bg-[oklch(0.55_0.15_180)]/10 flex items-center justify-center">
+        <PlusCircle className="w-8 h-8 text-[oklch(0.55_0.15_180)]" />
+      </div>
+      <div className="max-w-sm space-y-2">
+        <p className="text-base font-semibold">No island selected</p>
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          Islands are your research workspaces. Create one in the sidebar on the left,
+          then come back here to add your sources.
+        </p>
+      </div>
+      {/* Step guide */}
+      <div className="flex items-start gap-3 bg-muted/50 border border-border rounded-xl px-5 py-4 text-left max-w-xs">
+        <ol className="space-y-2 text-xs text-muted-foreground">
+          <li className="flex items-center gap-2">
+            <span className="w-5 h-5 rounded-full bg-[oklch(0.55_0.15_180)]/15 text-[oklch(0.55_0.15_180)] font-bold text-[10px] flex items-center justify-center shrink-0">1</span>
+            Click <strong className="text-foreground">+ New Island</strong> in the sidebar
+          </li>
+          <li className="flex items-center gap-2">
+            <span className="w-5 h-5 rounded-full bg-[oklch(0.55_0.15_180)]/15 text-[oklch(0.55_0.15_180)] font-bold text-[10px] flex items-center justify-center shrink-0">2</span>
+            Give it a name (e.g. &ldquo;AI Research&rdquo;)
+          </li>
+          <li className="flex items-center gap-2">
+            <span className="w-5 h-5 rounded-full bg-[oklch(0.55_0.15_180)]/15 text-[oklch(0.55_0.15_180)] font-bold text-[10px] flex items-center justify-center shrink-0">3</span>
+            Add PDFs, URLs, or text here
+          </li>
+          <li className="flex items-center gap-2">
+            <span className="w-5 h-5 rounded-full bg-[oklch(0.55_0.15_180)]/15 text-[oklch(0.55_0.15_180)] font-bold text-[10px] flex items-center justify-center shrink-0">4</span>
+            Chat, generate briefings, debate!
+          </li>
+        </ol>
+      </div>
+    </div>
+  );
+}
+
+// ── No-sources state ──────────────────────────────────────────────────────────
+
+function NoSourcesState() {
+  return (
+    <div className="flex flex-col items-center justify-center py-12 text-center gap-4">
+      <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center">
+        <FileText className="w-6 h-6 text-muted-foreground" />
+      </div>
+      <div className="space-y-1">
+        <p className="text-sm font-medium">Island is empty</p>
+        <p className="text-xs text-muted-foreground">
+          Add a PDF, URL, or paste text above to get started.
+        </p>
+      </div>
+      <div className="flex items-center gap-2 text-xs text-[oklch(0.55_0.15_180)]">
+        <ArrowRight className="w-3.5 h-3.5 rotate-[-90deg]" />
+        <span>Upload section is above ↑</span>
+      </div>
+    </div>
+  );
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function UploadPage() {
@@ -88,27 +155,33 @@ export default function UploadPage() {
   const [pasteContent, setPasteContent] = React.useState("");
   const [pasteBusy, setPasteBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [deleting, setDeleting] = React.useState<Set<string>>(new Set());
 
-  // Read islandId from sessionStorage
+  // Active SSE streams: source_id → cleanup fn
+  const streamsRef = React.useRef<Map<string, () => void>>(new Map());
+
+  // ── Read islandId from sessionStorage ────────────────────────────────────
   React.useEffect(() => {
     const id = sessionStorage.getItem("ohara_island_id");
     if (id) setIslandId(id);
 
-    // Listen for island changes from the sidebar
     const handler = () => {
       const newId = sessionStorage.getItem("ohara_island_id");
-      if (newId !== id) setIslandId(newId);
+      setIslandId(newId);
     };
     window.addEventListener("storage", handler);
     return () => window.removeEventListener("storage", handler);
   }, []);
 
-  // Poll sources on island change
+  // ── Fetch source list on island change ───────────────────────────────────
   React.useEffect(() => {
-    if (!islandId) return;
+    if (!islandId) { setSources([]); return; }
     setSources([]);
-    let alive = true;
+    // Close any open streams from the previous island
+    for (const close of streamsRef.current.values()) close();
+    streamsRef.current.clear();
 
+    let alive = true;
     const refresh = async () => {
       try {
         const list = await listSources(islandId);
@@ -116,42 +189,50 @@ export default function UploadPage() {
         setSources(list);
       } catch { /* API offline */ }
     };
-
     refresh();
-    const timer = setInterval(refresh, 2500);
+    // Safety-net poll every 10 s (SSE handles real-time updates)
+    const timer = setInterval(refresh, 10_000);
     return () => { alive = false; clearInterval(timer); };
   }, [islandId]);
 
-  // Poll status for non-terminal sources
+  // ── Open SSE streams for in-flight sources ───────────────────────────────
   React.useEffect(() => {
     if (!islandId) return;
-    const pending = sources.filter(
+
+    const inFlight = sources.filter(
       (s) => s.status === "pending" || s.status === "processing",
     );
-    if (!pending.length) return;
 
-    let alive = true;
-    const timer = setInterval(async () => {
-      const updates = await Promise.allSettled(
-        pending.map((s) => getSourceStatus(islandId, s.id)),
-      );
-      if (!alive) return;
-      setSources((prev) =>
-        prev.map((s) => {
-          const idx = pending.findIndex((p) => p.id === s.id);
-          if (idx === -1) return s;
-          const result = updates[idx];
-          if (result.status === "fulfilled") {
-            return { ...s, status: result.value.status, error_message: result.value.error_message };
-          }
-          return s;
-        }),
-      );
-    }, 2500);
-
-    return () => { alive = false; clearInterval(timer); };
+    // Open a stream for each newly-in-flight source
+    for (const src of inFlight) {
+      if (streamsRef.current.has(src.id)) continue;
+      const close = watchSourceStatus(islandId, src.id, (update) => {
+        setSources((prev) =>
+          prev.map((s) =>
+            s.id === update.source_id
+              ? { ...s, status: update.status, error_message: update.error_message }
+              : s,
+          ),
+        );
+        // Self-clean from ref when terminal
+        if (update.status === "complete" || update.status === "error") {
+          streamsRef.current.get(update.source_id)?.();
+          streamsRef.current.delete(update.source_id);
+        }
+      });
+      streamsRef.current.set(src.id, close);
+    }
   }, [islandId, sources]);
 
+  // ── Cleanup streams on unmount ────────────────────────────────────────────
+  React.useEffect(() => {
+    return () => {
+      for (const close of streamsRef.current.values()) close();
+      streamsRef.current.clear();
+    };
+  }, []);
+
+  // ── Handlers ─────────────────────────────────────────────────────────────
   const addSource = (src: Source) => setSources((prev) => [src, ...prev]);
 
   const handleFiles = async (files: FileList) => {
@@ -205,6 +286,21 @@ export default function UploadPage() {
     }
   };
 
+  const handleDelete = async (src: Source) => {
+    if (!islandId || deleting.has(src.id)) return;
+    setDeleting((prev) => new Set(prev).add(src.id));
+    // Close any open SSE stream for this source
+    streamsRef.current.get(src.id)?.();
+    streamsRef.current.delete(src.id);
+    try {
+      await deleteSource(islandId, src.id);
+      setSources((prev) => prev.filter((s) => s.id !== src.id));
+    } catch (e) {
+      setError((e as Error).message);
+      setDeleting((prev) => { const n = new Set(prev); n.delete(src.id); return n; });
+    }
+  };
+
   const noIsland = !islandId;
 
   return (
@@ -215,153 +311,185 @@ export default function UploadPage() {
         <p className="text-sm text-muted-foreground mt-0.5">
           Upload PDFs, paste URLs, or add text to your selected island.
         </p>
-        {noIsland && (
-          <p className="text-xs text-amber-600 mt-2 font-medium">
-            ← Create or select an island in the sidebar first.
-          </p>
-        )}
       </div>
 
       {/* Scrollable body */}
       <div className="flex-1 overflow-y-auto px-8 py-6 space-y-8">
+        {/* Error banner */}
         {error && (
           <div className="flex items-center gap-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-4 py-2.5">
             <AlertCircle className="w-4 h-4 shrink-0" />
             {error}
+            <button onClick={() => setError(null)} className="ml-auto text-red-500 hover:text-red-700">✕</button>
           </div>
         )}
 
-        {/* Input tabs */}
-        <Tabs defaultValue="pdf">
-          <TabsList>
-            <TabsTrigger value="pdf">
-              <span className="flex items-center gap-1.5"><Upload className="w-3.5 h-3.5" />PDF Upload</span>
-            </TabsTrigger>
-            <TabsTrigger value="url">
-              <span className="flex items-center gap-1.5"><Link2 className="w-3.5 h-3.5" />URL / YouTube</span>
-            </TabsTrigger>
-            <TabsTrigger value="paste">
-              <span className="flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" />Paste Text</span>
-            </TabsTrigger>
-          </TabsList>
+        {/* No island — full onboarding view */}
+        {noIsland ? (
+          <NoIslandState />
+        ) : (
+          <>
+            {/* Input tabs */}
+            <Tabs defaultValue="pdf">
+              <TabsList>
+                <TabsTrigger value="pdf">
+                  <span className="flex items-center gap-1.5"><Upload className="w-3.5 h-3.5" />PDF Upload</span>
+                </TabsTrigger>
+                <TabsTrigger value="url">
+                  <span className="flex items-center gap-1.5"><Link2 className="w-3.5 h-3.5" />URL / YouTube</span>
+                </TabsTrigger>
+                <TabsTrigger value="paste">
+                  <span className="flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" />Paste Text</span>
+                </TabsTrigger>
+              </TabsList>
 
-          {/* PDF */}
-          <TabsContent value="pdf">
-            <div className={cn(noIsland || uploading ? "opacity-50 pointer-events-none" : "")}>
-              <DropZone onFiles={handleFiles} />
-              {uploading && (
-                <p className="flex items-center gap-2 text-xs text-muted-foreground mt-3">
-                  <Loader2 className="w-3 h-3 animate-spin" /> Uploading…
-                </p>
-              )}
-            </div>
-          </TabsContent>
+              {/* PDF */}
+              <TabsContent value="pdf">
+                <div className={cn(uploading ? "opacity-50 pointer-events-none" : "")}>
+                  <DropZone onFiles={handleFiles} />
+                  {uploading && (
+                    <p className="flex items-center gap-2 text-xs text-muted-foreground mt-3">
+                      <Loader2 className="w-3 h-3 animate-spin" /> Uploading…
+                    </p>
+                  )}
+                </div>
+              </TabsContent>
 
-          {/* URL */}
-          <TabsContent value="url">
-            <form onSubmit={handleUrl} className={cn("space-y-3", noIsland ? "opacity-50 pointer-events-none" : "")}>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                  Webpage or YouTube URL
-                </label>
-                <div className="flex gap-2">
-                  <Input
-                    value={urlValue}
-                    onChange={(e) => setUrlValue(e.target.value)}
-                    placeholder="https://… or https://youtube.com/watch?v=…"
-                    className="flex-1"
-                    disabled={urlBusy}
-                  />
+              {/* URL */}
+              <TabsContent value="url">
+                <form onSubmit={handleUrl} className="space-y-3">
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                      Webpage or YouTube URL
+                    </label>
+                    <div className="flex gap-2">
+                      <Input
+                        value={urlValue}
+                        onChange={(e) => setUrlValue(e.target.value)}
+                        placeholder="https://… or https://youtube.com/watch?v=…"
+                        className="flex-1"
+                        disabled={urlBusy}
+                      />
+                      <Button
+                        type="submit"
+                        disabled={urlBusy || !urlValue.trim()}
+                        className="bg-[oklch(0.55_0.15_180)] hover:bg-[oklch(0.48_0.15_180)] text-white shrink-0"
+                      >
+                        {urlBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : "Add"}
+                      </Button>
+                    </div>
+                  </div>
+                </form>
+              </TabsContent>
+
+              {/* Paste */}
+              <TabsContent value="paste">
+                <form onSubmit={handlePaste} className="space-y-3">
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Title (optional)</label>
+                    <Input
+                      value={pasteTitle}
+                      onChange={(e) => setPasteTitle(e.target.value)}
+                      placeholder="Notes from Chapter 3…"
+                      disabled={pasteBusy}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Content</label>
+                    <Textarea
+                      value={pasteContent}
+                      onChange={(e) => setPasteContent(e.target.value)}
+                      placeholder="Paste your text here…"
+                      className="min-h-[160px]"
+                      disabled={pasteBusy}
+                    />
+                  </div>
                   <Button
                     type="submit"
-                    disabled={urlBusy || !urlValue.trim()}
-                    className="bg-[oklch(0.55_0.15_180)] hover:bg-[oklch(0.48_0.15_180)] text-white shrink-0"
+                    disabled={pasteBusy || !pasteContent.trim()}
+                    className="bg-[oklch(0.55_0.15_180)] hover:bg-[oklch(0.48_0.15_180)] text-white"
                   >
-                    {urlBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : "Add"}
+                    {pasteBusy ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                    Add to island
                   </Button>
+                </form>
+              </TabsContent>
+            </Tabs>
+
+            {/* Sources table */}
+            {sources.length > 0 ? (
+              <div>
+                <h2 className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-3">
+                  Sources ({sources.length})
+                </h2>
+                <div className="rounded-lg border border-border overflow-hidden">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border bg-muted/40">
+                        <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground">Title</th>
+                        <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground">Type</th>
+                        <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground">Status</th>
+                        <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground">Added</th>
+                        <th className="px-4 py-2.5" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sources.map((src, i) => (
+                        <tr
+                          key={src.id}
+                          className={cn(
+                            "border-b border-border last:border-0 transition-opacity",
+                            i % 2 === 0 ? "" : "bg-muted/20",
+                            deleting.has(src.id) ? "opacity-40 pointer-events-none" : "",
+                          )}
+                        >
+                          <td className="px-4 py-2.5 font-medium truncate max-w-xs">{src.title}</td>
+                          <td className="px-4 py-2.5">
+                            <Badge variant="outline" className="font-mono text-xs capitalize">{src.source_type}</Badge>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <StatusBadge status={src.status} />
+                            {src.error_message && (
+                              <p className="text-xs text-red-600 mt-0.5 truncate max-w-[200px]">{src.error_message}</p>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-xs text-muted-foreground font-mono">
+                            {new Date(src.created_at).toLocaleTimeString()}
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            <button
+                              onClick={() => handleDelete(src)}
+                              title="Delete source"
+                              className="p-1.5 rounded text-muted-foreground hover:text-red-600 hover:bg-red-50 transition-colors"
+                            >
+                              {deleting.has(src.id)
+                                ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                : <Trash2 className="w-3.5 h-3.5" />}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* After sources — next-step nudge */}
+                <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-green-600" />
+                  Sources ready? Head to{" "}
+                  <Link href="/chat" className="text-[oklch(0.55_0.15_180)] hover:underline font-medium inline-flex items-center gap-0.5">
+                    Chat <ArrowRight className="w-3 h-3" />
+                  </Link>
+                  {" "}or{" "}
+                  <Link href="/briefings" className="text-[oklch(0.55_0.15_180)] hover:underline font-medium inline-flex items-center gap-0.5">
+                    Briefings <ArrowRight className="w-3 h-3" />
+                  </Link>
                 </div>
               </div>
-            </form>
-          </TabsContent>
-
-          {/* Paste */}
-          <TabsContent value="paste">
-            <form onSubmit={handlePaste} className={cn("space-y-3", noIsland ? "opacity-50 pointer-events-none" : "")}>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Title (optional)</label>
-                <Input
-                  value={pasteTitle}
-                  onChange={(e) => setPasteTitle(e.target.value)}
-                  placeholder="Notes from Chapter 3…"
-                  disabled={pasteBusy}
-                />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Content</label>
-                <Textarea
-                  value={pasteContent}
-                  onChange={(e) => setPasteContent(e.target.value)}
-                  placeholder="Paste your text here…"
-                  className="min-h-[160px]"
-                  disabled={pasteBusy}
-                />
-              </div>
-              <Button
-                type="submit"
-                disabled={pasteBusy || !pasteContent.trim()}
-                className="bg-[oklch(0.55_0.15_180)] hover:bg-[oklch(0.48_0.15_180)] text-white"
-              >
-                {pasteBusy ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-                Add to island
-              </Button>
-            </form>
-          </TabsContent>
-        </Tabs>
-
-        {/* Sources table */}
-        {sources.length > 0 && (
-          <div>
-            <h2 className="text-xs font-mono uppercase tracking-widest text-muted-foreground mb-3">
-              Sources ({sources.length})
-            </h2>
-            <div className="rounded-lg border border-border overflow-hidden">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-muted/40">
-                    <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground">Title</th>
-                    <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground">Type</th>
-                    <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground">Status</th>
-                    <th className="text-left px-4 py-2.5 text-xs font-medium text-muted-foreground">Added</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sources.map((src, i) => (
-                    <tr key={src.id} className={cn("border-b border-border last:border-0", i % 2 === 0 ? "" : "bg-muted/20")}>
-                      <td className="px-4 py-2.5 font-medium truncate max-w-xs">{src.title}</td>
-                      <td className="px-4 py-2.5">
-                        <Badge variant="outline" className="font-mono text-xs capitalize">{src.source_type}</Badge>
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <StatusBadge status={src.status} />
-                        {src.error_message && (
-                          <p className="text-xs text-red-600 mt-0.5 truncate max-w-[200px]">{src.error_message}</p>
-                        )}
-                      </td>
-                      <td className="px-4 py-2.5 text-xs text-muted-foreground font-mono">
-                        {new Date(src.created_at).toLocaleTimeString()}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {!noIsland && sources.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <p className="text-sm text-muted-foreground">No sources yet — add one above.</p>
-          </div>
+            ) : (
+              <NoSourcesState />
+            )}
+          </>
         )}
       </div>
     </div>

@@ -43,7 +43,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <Badge variant="outline" className="font-mono text-xs">Gate 6</Badge>
+          <Badge variant="outline" className="font-mono text-xs">Gate 8</Badge>
           <UserButton />
         </div>
       </nav>
