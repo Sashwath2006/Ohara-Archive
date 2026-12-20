@@ -3,7 +3,7 @@
 import * as React from "react";
 import {
   Upload, Link2, FileText, CheckCircle2, AlertCircle,
-  Loader2, Clock, Trash2, ArrowRight, PlusCircle,
+  Loader2, Clock, Trash2, ArrowRight, PlusCircle, RotateCcw,
 } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -14,10 +14,12 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   uploadPdf,
+  uploadDocument,
   ingestUrl,
   ingestPaste,
   listSources,
   deleteSource,
+  retrySource,
   watchSourceStatus,
   type Source,
 } from "@/lib/api";
@@ -41,7 +43,17 @@ function StatusBadge({ status }: { status: Source["status"] }) {
 
 // ── Drag-drop zone ────────────────────────────────────────────────────────────
 
-function DropZone({ onFiles }: { onFiles: (files: FileList) => void }) {
+function DropZone({
+  onFiles,
+  accept = "application/pdf",
+  label = "Drop PDF files here",
+  hint = "or click to browse — multiple files supported",
+}: {
+  onFiles: (files: FileList) => void;
+  accept?: string;
+  label?: string;
+  hint?: string;
+}) {
   const [over, setOver] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
@@ -66,13 +78,13 @@ function DropZone({ onFiles }: { onFiles: (files: FileList) => void }) {
     >
       <Upload className="w-8 h-8 text-muted-foreground" />
       <div className="text-center">
-        <p className="text-sm font-medium">Drop PDF files here</p>
-        <p className="text-xs text-muted-foreground mt-1">or click to browse — multiple files supported</p>
+        <p className="text-sm font-medium">{label}</p>
+        <p className="text-xs text-muted-foreground mt-1">{hint}</p>
       </div>
       <input
         ref={inputRef}
         type="file"
-        accept="application/pdf"
+        accept={accept}
         multiple
         className="hidden"
         onChange={(e) => e.target.files && onFiles(e.target.files)}
@@ -156,6 +168,8 @@ export default function UploadPage() {
   const [pasteBusy, setPasteBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [deleting, setDeleting] = React.useState<Set<string>>(new Set());
+  const [retrying, setRetrying] = React.useState<Set<string>>(new Set());
+  const [docBusy, setDocBusy] = React.useState(false);
 
   // Active SSE streams: source_id → cleanup fn
   const streamsRef = React.useRef<Map<string, () => void>>(new Map());
@@ -286,6 +300,35 @@ export default function UploadPage() {
     }
   };
 
+  const handleDocFiles = async (files: FileList) => {
+    if (!islandId) { setError("Select or create an island first."); return; }
+    setError(null);
+    setDocBusy(true);
+    try {
+      for (const file of Array.from(files)) {
+        const src = await uploadDocument(islandId, file);
+        addSource(src);
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setDocBusy(false);
+    }
+  };
+
+  const handleRetry = async (src: Source) => {
+    if (!islandId || retrying.has(src.id)) return;
+    setRetrying((prev) => new Set(prev).add(src.id));
+    try {
+      const updated = await retrySource(islandId, src.id);
+      setSources((prev) => prev.map((s) => s.id === updated.id ? updated : s));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setRetrying((prev) => { const n = new Set(prev); n.delete(src.id); return n; });
+    }
+  };
+
   const handleDelete = async (src: Source) => {
     if (!islandId || deleting.has(src.id)) return;
     setDeleting((prev) => new Set(prev).add(src.id));
@@ -340,6 +383,9 @@ export default function UploadPage() {
                 </TabsTrigger>
                 <TabsTrigger value="paste">
                   <span className="flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" />Paste Text</span>
+                </TabsTrigger>
+                <TabsTrigger value="document">
+                  <span className="flex items-center gap-1.5"><Upload className="w-3.5 h-3.5" />DOCX / PPTX</span>
                 </TabsTrigger>
               </TabsList>
 
@@ -414,6 +460,23 @@ export default function UploadPage() {
                   </Button>
                 </form>
               </TabsContent>
+
+              {/* Document (docx / pptx) */}
+              <TabsContent value="document">
+                <div className={cn(docBusy ? "opacity-50 pointer-events-none" : "")}>
+                  <DropZone
+                    onFiles={handleDocFiles}
+                    accept=".docx,.pptx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                    label="Drop Word or PowerPoint files here"
+                    hint=".docx and .pptx supported — multiple files OK"
+                  />
+                  {docBusy && (
+                    <p className="flex items-center gap-2 text-xs text-muted-foreground mt-3">
+                      <Loader2 className="w-3 h-3 animate-spin" /> Uploading…
+                    </p>
+                  )}
+                </div>
+              </TabsContent>
             </Tabs>
 
             {/* Sources table */}
@@ -456,7 +519,18 @@ export default function UploadPage() {
                           <td className="px-4 py-2.5 text-xs text-muted-foreground font-mono">
                             {new Date(src.created_at).toLocaleTimeString()}
                           </td>
-                          <td className="px-4 py-2.5 text-right">
+                          <td className="px-4 py-2.5 text-right flex items-center justify-end gap-1">
+                            {src.status === "error" && (
+                              <button
+                                onClick={() => handleRetry(src)}
+                                title="Retry ingest"
+                                className="p-1.5 rounded text-muted-foreground hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                              >
+                                {retrying.has(src.id)
+                                  ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  : <RotateCcw className="w-3.5 h-3.5" />}
+                              </button>
+                            )}
                             <button
                               onClick={() => handleDelete(src)}
                               title="Delete source"

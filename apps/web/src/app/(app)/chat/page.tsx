@@ -186,6 +186,17 @@ export default function ChatPage() {
     return () => window.removeEventListener("storage", handler);
   }, []);
 
+  // Prefill from briefings page (ohara_prefill_question)
+  React.useEffect(() => {
+    const q = sessionStorage.getItem("ohara_prefill_question");
+    if (q) {
+      setInput(q);
+      sessionStorage.removeItem("ohara_prefill_question");
+      // Focus the textarea so the user can immediately hit Enter
+      setTimeout(() => inputRef.current?.focus(), 50);
+    }
+  }, []);
+
   // Auto-scroll to bottom on new content
   React.useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });

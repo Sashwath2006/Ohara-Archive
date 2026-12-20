@@ -1,7 +1,7 @@
 # Ohara Archive — Implementation Plan
 
 > Living document. Updated after every completed milestone.
-> Last updated: 2026-12-19 · Gate 7 COMPLETE ✅
+> Last updated: 2026-12-20 · Gate 9 COMPLETE ✅
 
 ---
 
@@ -19,16 +19,56 @@
 
 ## Current Status
 
-**Phase:** 7 — Polish & Production Readiness (Gate 7 COMPLETE ✅)
-**Active gate:** Gate 7 ✅ — Sign-in/up pages, island ownership, landing page, Alembic, error boundaries, Docker Compose  
-**Next gate:** Gate 9 — (TBD)
+**Phase:** 9 — Document Adapters + Retry + Briefing Chips (Gate 9 COMPLETE ✅)
+**Active gate:** Gate 9 ✅ — DOCX/PPTX ingest, retry endpoint, briefing question chips  
+**Next gate:** Gate 10 — TBD
 
 ---
 
 ## Gate 8 — SSE Status Stream + Delete + Empty States ✅ COMPLETE
 
-**Commit:** (pending)
+**Commit:** 322f9aa  
 **Tests:** 97/97 passing (9 new Gate 8 tests)
+
+---
+
+## Gate 9 — DOCX/PPTX Adapters + Retry + Briefing Chips ✅ COMPLETE
+
+**Commit:** (pending — this gate)  
+**Tests:** 109/109 passing (12 new Gate 9 tests)
+
+### Features
+1. **DOCX/PPTX ingest adapters** (`apps/api/src/ohara/ingest/docx.py`, `pptx.py`)
+   - `parse_docx` groups paragraphs into ~3000-char logical pages with section tracking
+   - `parse_pptx` extracts title + body per slide, groups 3 slides per `RawChunk`
+   - Lazy imports; `python-docx` + `python-pptx` added to `pyproject.toml`
+   - `SourceType.docx` + `SourceType.pptx` added to `StrEnum`; dispatch in `ingest.py`
+2. **Document upload endpoint** `POST /api/islands/{id}/sources/upload/document`
+   - Accepts `.docx` / `.pptx`, saves to `UPLOAD_DIR`, creates Source, enqueues Celery task
+   - Frontend: "DOCX / PPTX" tab in `upload/page.tsx`, `uploadDocument` in `api.ts`
+3. **Retry endpoint** `POST /api/islands/{id}/sources/{src_id}/retry`
+   - Resets `status → pending`, `error_message → ""`, `task_id → ""`; re-enqueues ingest
+   - Returns 409 if source not in `error` state; 404 if not found
+   - Frontend: Retry (↺) button on error rows in `upload/page.tsx`, `retrySource` in `api.ts`
+4. **Briefing question chips** (`briefings/page.tsx`)
+   - Suggested questions rendered as `<button>` with teal hover underline
+   - Click → `sessionStorage.setItem("ohara_prefill_question", q)` → `router.push("/chat")`
+   - Chat page reads + clears the key on mount, sets `input` state and focuses `inputRef`
+
+### Deliverables
+| # | Deliverable | Status |
+|---|---|---|
+| 1 | `apps/api/src/ohara/ingest/docx.py` | ✅ |
+| 2 | `apps/api/src/ohara/ingest/pptx.py` | ✅ |
+| 3 | `SourceType.docx` / `.pptx` in `models.py` | ✅ |
+| 4 | Dispatch branches in `tasks/ingest.py` | ✅ |
+| 5 | `upload_document` endpoint in `routers/sources.py` | ✅ |
+| 6 | `retry_source` endpoint in `routers/sources.py` | ✅ |
+| 7 | `uploadDocument` + `retrySource` in `apps/web/src/lib/api.ts` | ✅ |
+| 8 | DOCX/PPTX tab + retry button in `upload/page.tsx` | ✅ |
+| 9 | Clickable briefing chips in `briefings/page.tsx` | ✅ |
+| 10 | Prefill `useEffect` in `chat/page.tsx` | ✅ |
+| 11 | `tests/test_gate9.py` — 12 tests | ✅ |
 
 ### Deliverables
 | # | Deliverable | Status |

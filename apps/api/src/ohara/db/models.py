@@ -36,6 +36,8 @@ class SourceType(StrEnum):
     url = "url"
     youtube = "youtube"
     paste = "paste"
+    docx = "docx"
+    pptx = "pptx"
 
 
 class Island(Base):

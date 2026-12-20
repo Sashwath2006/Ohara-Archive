@@ -160,5 +160,11 @@ def _dispatch_parser(source_type: str, location: str, source_id: str):
         # location holds the text itself for paste sources
         from ohara.ingest.paste import parse_paste
         return parse_paste(location, source_id)
+    elif source_type == "docx":
+        from ohara.ingest.docx import parse_docx
+        return parse_docx(location, source_id)
+    elif source_type == "pptx":
+        from ohara.ingest.pptx import parse_pptx
+        return parse_pptx(location, source_id)
     else:
         raise ValueError(f"Unknown source_type: {source_type!r}")

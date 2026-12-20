@@ -7,6 +7,7 @@
  */
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import {
   API_BASE,
   Briefing,
@@ -43,11 +44,13 @@ function BriefingCard({
   briefing,
   onTrigger,
   triggering,
+  onQuestion,
 }: {
   source: Source;
   briefing: Briefing | undefined;
   onTrigger: () => void;
   triggering: boolean;
+  onQuestion: (q: string) => void;
 }) {
   const [open, setOpen] = React.useState(false);
 
@@ -118,7 +121,15 @@ function BriefingCard({
               </h4>
               <ol className="space-y-1.5 list-decimal list-inside">
                 {briefing.questions.map((q, i) => (
-                  <li key={i} className="text-sm text-foreground">{q}</li>
+                  <li key={i} className="text-sm text-foreground">
+                    <button
+                      onClick={() => onQuestion(q)}
+                      className="text-left hover:text-[oklch(0.55_0.15_180)] hover:underline transition-colors"
+                      title="Ask this in Chat"
+                    >
+                      {q}
+                    </button>
+                  </li>
                 ))}
               </ol>
             </div>
@@ -136,6 +147,7 @@ function BriefingCard({
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function BriefingsPage() {
+  const router = useRouter();
   const [islandId, setIslandId] = React.useState<string | null>(null);
   const [sources, setSources] = React.useState<Source[]>([]);
   const [briefings, setBriefings] = React.useState<Briefing[]>([]);
@@ -257,6 +269,10 @@ export default function BriefingsPage() {
               briefing={briefingMap.get(src.id)}
               onTrigger={() => handleTrigger(src.id)}
               triggering={triggering[src.id] ?? false}
+              onQuestion={(q) => {
+                sessionStorage.setItem("ohara_prefill_question", q);
+                router.push("/chat");
+              }}
             />
           ))}
         </div>

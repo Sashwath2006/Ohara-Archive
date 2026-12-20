@@ -107,31 +107,31 @@ async function req<T>(
 
 // ── Islands ──────────────────────────────────────────────────────────────────
 
-export const listIslands = () => req<Island[]>("GET", "/api/v1/islands");
+export const listIslands = () => req<Island[]>("GET", "/api/islands");
 
 export const createIsland = (name: string, description?: string) =>
-  req<Island>("POST", "/api/v1/islands", { name, description });
+  req<Island>("POST", "/api/islands", { name, description });
 
 export const deleteIsland = (id: string) =>
-  req<void>("DELETE", `/api/v1/islands/${id}`);
+  req<void>("DELETE", `/api/islands/${id}`);
 
 // ── Sources ──────────────────────────────────────────────────────────────────
 
 export const uploadPdf = (islandId: string, file: File): Promise<Source> => {
   const fd = new FormData();
   fd.append("file", file);
-  return req<Source>("POST", `/api/v1/islands/${islandId}/sources/upload`, fd);
+  return req<Source>("POST", `/api/islands/${islandId}/sources/upload`, fd);
 };
 
 export const ingestUrl = (islandId: string, url: string): Promise<Source> =>
-  req<Source>("POST", `/api/v1/islands/${islandId}/sources/url`, { url });
+  req<Source>("POST", `/api/islands/${islandId}/sources/url`, { url });
 
 export const ingestPaste = (
   islandId: string,
   content: string,
   title?: string,
 ): Promise<Source> =>
-  req<Source>("POST", `/api/v1/islands/${islandId}/sources/paste`, {
+  req<Source>("POST", `/api/islands/${islandId}/sources/paste`, {
     content,
     title,
   });
@@ -142,18 +142,30 @@ export const getSourceStatus = (
 ): Promise<StatusOut> =>
   req<StatusOut>(
     "GET",
-    `/api/v1/islands/${islandId}/sources/${sourceId}/status`,
+    `/api/islands/${islandId}/sources/${sourceId}/status`,
   );
 
 export const listSources = (islandId: string): Promise<Source[]> =>
-  req<Source[]>("GET", `/api/v1/islands/${islandId}/sources`);
+  req<Source[]>("GET", `/api/islands/${islandId}/sources`);
 
 export const deleteSource = (islandId: string, sourceId: string): Promise<void> =>
-  fetch(`${API_BASE}/api/v1/islands/${islandId}/sources/${sourceId}`, {
+  fetch(`${API_BASE}/api/islands/${islandId}/sources/${sourceId}`, {
     method: "DELETE",
   }).then((res) => {
     if (!res.ok && res.status !== 204) throw new Error(`${res.status}`);
   });
+
+/** Upload a .docx or .pptx file for ingest. */
+export const uploadDocument = (islandId: string, file: File): Promise<Source> => {
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("title", file.name);
+  return req<Source>("POST", `/api/islands/${islandId}/sources/upload/document`, fd);
+};
+
+/** Reset an error-state source to pending and re-enqueue its ingest task. */
+export const retrySource = (islandId: string, sourceId: string): Promise<Source> =>
+  req<Source>("POST", `/api/islands/${islandId}/sources/${sourceId}/retry`);
 
 /**
  * Open an SSE stream that delivers status ticks until the source reaches
@@ -164,7 +176,7 @@ export function watchSourceStatus(
   sourceId: string,
   onUpdate: (update: StatusOut) => void,
 ): () => void {
-  const url = `${API_BASE}/api/v1/islands/${islandId}/sources/${sourceId}/status/stream`;
+  const url = `${API_BASE}/api/islands/${islandId}/sources/${sourceId}/status/stream`;
   const es = new EventSource(url);
 
   es.onmessage = (e: MessageEvent<string>) => {
@@ -244,7 +256,7 @@ export async function queryStream(
   onEvent: (e: SSEEvent) => void,
   signal?: AbortSignal,
 ): Promise<void> {
-  const res = await fetch(`${API_BASE}/api/v1/islands/${islandId}/query`, {
+  const res = await fetch(`${API_BASE}/api/islands/${islandId}/query`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
     body: JSON.stringify({ question, conversation_id: conversationId }),

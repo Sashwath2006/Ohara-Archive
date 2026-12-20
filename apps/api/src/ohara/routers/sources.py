@@ -213,3 +213,100 @@ async def stream_source_status(
             await asyncio.sleep(1)
 
     return EventSourceResponse(event_gen())
+
+
+# ── Gate 9: Document upload (docx / pptx) ─────────────────────────────────────
+
+_DOCUMENT_EXTS: dict[str, str] = {".docx": "docx", ".pptx": "pptx"}
+
+@router.post(
+    "/upload/document",
+    response_model=SourceOut,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Upload a .docx or .pptx file for ingest",
+)
+async def upload_document(
+    island_id: uuid.UUID,
+    file: UploadFile = File(...),
+    title: str = Form(default=""),
+    session: AsyncSession = Depends(get_session),
+):
+    fname = (file.filename or "").lower()
+    ext = next((e for e in _DOCUMENT_EXTS if fname.endswith(e)), None)
+    if ext is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Only .docx and .pptx files are supported on this endpoint",
+        )
+    source_type_str = _DOCUMENT_EXTS[ext]
+
+    dest = UPLOAD_DIR / f"{uuid.uuid4()}_{file.filename}"
+    async with aiofiles.open(dest, "wb") as fh:
+        while chunk := await file.read(1024 * 1024):
+            await fh.write(chunk)
+
+    source = Source(
+        island_id=island_id,
+        source_type=SourceType(source_type_str),
+        title=title or file.filename,
+        location=str(dest),
+        status=SourceStatus.pending,
+    )
+    session.add(source)
+    await session.commit()
+    await session.refresh(source)
+
+    task = ingest_source.delay(str(source.id))
+    source.task_id = task.id
+    await session.commit()
+    await session.refresh(source)
+
+    log.info(
+        "source.enqueued",
+        source_id=str(source.id),
+        source_type=source_type_str,
+        task_id=task.id,
+    )
+    return source
+
+
+# ── Gate 9: Retry failed source ────────────────────────────────────────────────
+
+@router.post(
+    "/{source_id}/retry",
+    response_model=SourceOut,
+    status_code=status.HTTP_200_OK,
+    summary="Re-queue a failed source for ingest",
+)
+async def retry_source(
+    island_id: uuid.UUID,
+    source_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+):
+    """Reset an error-state source to pending and re-enqueue its ingest task.
+
+    Returns 409 if the source is not in ``error`` state (nothing to retry).
+    """
+    source = await session.get(Source, source_id)
+    if not source or source.island_id != island_id:
+        raise HTTPException(status_code=404, detail="Source not found")
+    if source.status != SourceStatus.error:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Source is in '{source.status}' state; only 'error' sources can be retried",
+        )
+
+    source.status = SourceStatus.pending
+    source.error_message = ""
+    source.task_id = ""
+    session.add(source)
+    await session.commit()
+    await session.refresh(source)
+
+    task = ingest_source.delay(str(source.id))
+    source.task_id = task.id
+    await session.commit()
+    await session.refresh(source)
+
+    log.info("source.retry_enqueued", source_id=str(source.id), task_id=task.id)
+    return source
