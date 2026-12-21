@@ -7,12 +7,17 @@ RUN pip install uv --no-cache-dir
 
 # Copy dependency files first (layer cache)
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev
+# Install deps only — skip building the local package (src/ not copied yet)
+# This preserves the dep-install layer in Docker cache.
+RUN uv sync --frozen --no-dev --no-install-project
 
 # Copy source
 COPY src/ ./src/
 COPY migrations/ ./migrations/
 COPY alembic.ini .
+
+# Now install the local package (venv already populated above)
+RUN uv sync --frozen --no-dev
 
 ENV PYTHONPATH=/app/src
 ENV PYTHONUNBUFFERED=1
