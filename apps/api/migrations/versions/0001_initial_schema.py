@@ -22,29 +22,29 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     # ── Enums ──────────────────────────────────────────────────────────────
-    source_type_enum = sa.Enum(
+    source_type_enum = postgresql.ENUM(
         "pdf", "url", "youtube", "paste", "docx", "pptx",
-        name="source_type_enum",
+        name="source_type_enum", create_type=False,
     )
-    source_status_enum = sa.Enum(
+    source_status_enum = postgresql.ENUM(
         "pending", "processing", "complete", "error",
-        name="source_status_enum",
+        name="source_status_enum", create_type=False,
     )
-    scholar_status_enum = sa.Enum(
+    scholar_status_enum = postgresql.ENUM(
         "pending", "processing", "complete", "error",
-        name="scholar_status_enum",
+        name="scholar_status_enum", create_type=False,
     )
-    debate_status_enum = sa.Enum(
+    debate_status_enum = postgresql.ENUM(
         "pending", "processing", "tts", "complete", "error",
-        name="debate_status_enum",
+        name="debate_status_enum", create_type=False,
     )
-    knowledge_graph_status_enum = sa.Enum(
+    knowledge_graph_status_enum = postgresql.ENUM(
         "pending", "processing", "complete", "error",
-        name="knowledge_graph_status_enum",
+        name="knowledge_graph_status_enum", create_type=False,
     )
-    robin_research_status_enum = sa.Enum(
+    robin_research_status_enum = postgresql.ENUM(
         "pending", "processing", "complete", "error",
-        name="robin_research_status_enum",
+        name="robin_research_status_enum", create_type=False,
     )
 
     # Create enums first (Postgres requires this for non-inline enums)
