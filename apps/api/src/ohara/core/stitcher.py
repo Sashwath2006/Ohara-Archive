@@ -12,9 +12,9 @@ from __future__ import annotations
 
 import io
 import os
+from typing import Any
 
 import structlog
-from openai import OpenAI
 
 from ohara.core.config import settings
 
@@ -28,7 +28,7 @@ _VOICE_MAP = {
 _SILENCE_MS = 600  # silence between turns
 
 
-def _tts_line(client: OpenAI, text: str, voice: str) -> bytes:
+def _tts_line(client: "Any", text: str, voice: str) -> bytes:
     """Call OpenAI TTS for one line, return mp3 bytes."""
     response = client.audio.speech.create(
         model="tts-1",
@@ -56,6 +56,7 @@ def stitch_audio(script: list[dict]) -> bytes:
             "Install it with: uv pip install pydub"
         ) from e
 
+    from openai import OpenAI  # noqa: PLC0415 — intentional lazy import
     client = OpenAI(api_key=settings.OPENAI_API_KEY)
     silence = AudioSegment.silent(duration=_SILENCE_MS)
 

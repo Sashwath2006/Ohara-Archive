@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import httpx
-import openai
 
 from ohara.core.config import settings
 
@@ -12,6 +11,7 @@ _BATCH_SIZE = 100  # OpenAI max is 2048 inputs; keep 100 for safety
 
 def _openai_embed(texts: list[str]) -> list[list[float]]:
     """Synchronous OpenAI embedding (used inside Celery workers)."""
+    import openai  # noqa: PLC0415 — intentional lazy import
     client = openai.OpenAI(api_key=settings.OPENAI_API_KEY)
     response = client.embeddings.create(
         input=texts,
@@ -70,6 +70,7 @@ async def embed_async(texts: list[str]) -> list[list[float]]:
 
     all_embeddings: list[list[float]] = []
     if settings.OHARA_MODE == "cloud":
+        import openai  # noqa: PLC0415 — intentional lazy import
         async_client = openai.AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
         for i in range(0, len(texts), _BATCH_SIZE):
             batch = texts[i : i + _BATCH_SIZE]

@@ -2,20 +2,28 @@
 
 from __future__ import annotations
 
-from typing import Any
-
-import chromadb
-from chromadb.config import Settings as ChromaSettings
+from typing import TYPE_CHECKING, Any
 
 from ohara.core.chunker import Chunk
 from ohara.core.config import settings
 
-_client: chromadb.HttpClient | None = None
+if TYPE_CHECKING:
+    import chromadb
+
+_client: "chromadb.HttpClient | None" = None
 
 
-def get_client() -> chromadb.HttpClient:
+def get_client() -> "chromadb.HttpClient":
+    """Return (or lazily create) the shared ChromaDB HTTP client.
+
+    Import is deferred to first call so the ~100 MB chromadb library does not
+    load at process start — avoids OOM on Railway's constrained containers.
+    """
     global _client
     if _client is None:
+        import chromadb  # noqa: PLC0415 — intentional lazy import
+        from chromadb.config import Settings as ChromaSettings
+
         _client = chromadb.HttpClient(
             host=settings.CHROMA_HOST,
             port=settings.CHROMA_PORT,

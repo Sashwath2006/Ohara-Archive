@@ -131,7 +131,7 @@ class TestGenerateDebateScript:
         mock_resp = MagicMock()
         mock_resp.choices[0].message.content = raw_response
 
-        with patch("ohara.core.debater.OpenAI") as MockOpenAI:
+        with patch("openai.OpenAI") as MockOpenAI:
             client_instance = MagicMock()
             client_instance.chat.completions.create.return_value = mock_resp
             MockOpenAI.return_value = client_instance
@@ -160,7 +160,7 @@ class TestGenerateDebateScript:
         mock_resp = MagicMock()
         mock_resp.choices[0].message.content = raw
 
-        with patch("ohara.core.debater.OpenAI") as MockOpenAI:
+        with patch("openai.OpenAI") as MockOpenAI:
             client_instance = MagicMock()
             client_instance.chat.completions.create.return_value = mock_resp
             MockOpenAI.return_value = client_instance
@@ -185,7 +185,7 @@ class TestGenerateDebateScript:
         mock_resp = MagicMock()
         mock_resp.choices[0].message.content = raw
 
-        with patch("ohara.core.debater.OpenAI") as MockOpenAI:
+        with patch("openai.OpenAI") as MockOpenAI:
             client_instance = MagicMock()
             client_instance.chat.completions.create.return_value = mock_resp
             MockOpenAI.return_value = client_instance

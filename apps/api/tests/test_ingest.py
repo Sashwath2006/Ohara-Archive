@@ -141,7 +141,7 @@ def test_embed_returns_correct_shape():
 
     with (
         patch("ohara.core.embedder.settings") as mock_settings,
-        patch("ohara.core.embedder.openai.OpenAI") as MockOpenAI,
+        patch("openai.OpenAI") as MockOpenAI,
     ):
         mock_settings.OHARA_MODE = "cloud"
         mock_settings.OPENAI_API_KEY = "sk-test"

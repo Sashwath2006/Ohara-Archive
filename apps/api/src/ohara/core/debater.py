@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 
 import structlog
-from openai import OpenAI
 
 from ohara.core.config import settings
 
@@ -103,6 +102,7 @@ def generate_debate_script(
     turn_count: int = 10,
 ) -> list[dict]:
     """Call the LLM and return parsed dialogue turns."""
+    from openai import OpenAI  # noqa: PLC0415 — intentional lazy import
     client = OpenAI(api_key=settings.OPENAI_API_KEY)
 
     system = _SYSTEM_PROMPT.format(turn_count=turn_count)
