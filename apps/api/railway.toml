@@ -1,0 +1,26 @@
+# Railway config for the API service (and Worker — see comments below).
+# Root Directory in Railway dashboard MUST be set to: apps/api
+
+[build]
+builder = "dockerfile"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+startCommand = "uv run alembic upgrade head && uv run uvicorn ohara.main:app --host 0.0.0.0 --port $PORT"
+healthcheckPath = "/health"
+healthcheckTimeout = 60
+restartPolicyType = "on_failure"
+restartPolicyMaxRetries = 3
+
+# ── Celery Worker (create a SECOND Railway service, same repo) ─────────────
+# Settings → Root Directory: apps/api
+# Builder: Dockerfile (same Dockerfile)
+# Start Command override:
+#   uv run celery -A ohara.core.celery:celery_app worker --loglevel=info \
+#     -Q default,ingest,briefing,debate,graph,research,scroll -c 2
+#
+# ── ChromaDB (THIRD service) ───────────────────────────────────────────────
+# New Service → Docker Image: chromadb/chroma:latest
+# Volume: mount path = /chroma/chroma
+# Env: IS_PERSISTENT=1, ANONYMIZED_TELEMETRY=false
+# Internal hostname → set as CHROMA_HOST in API + Worker services
